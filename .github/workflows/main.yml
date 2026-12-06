@@ -1,0 +1,51 @@
+name: Zgradi APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stran v aplikacijo (domyos-trail.html -> assets/www/index.html)
+        run: |
+          test -f domyos-trail.html || { echo "V korenu repozitorija ni datoteke domyos-trail.html"; exit 1; }
+          mkdir -p app/src/main/assets/www
+          cp domyos-trail.html app/src/main/assets/www/index.html
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Gradnja
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Preimenuj APK
+        run: cp app/build/outputs/apk/release/app-release.apk domyos-trail.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: domyos-trail-apk
+          path: domyos-trail.apk
+
+      - name: Objavi kot izdajo "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest domyos-trail.apk \
+            --title "Domyos Trail (gradnja ${{ github.run_number }})" \
+            --notes "Samodejna gradnja iz ${{ github.sha }}. Namesti domyos-trail.apk na Android TV." \
+            --latest
