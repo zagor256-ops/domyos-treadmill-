@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -135,6 +135,8 @@
   #hudBox .hrow label { flex: 0 0 260px; color: #ccc; }
   @media (max-width: 600px) { .field > label:first-child, #hudBox .hrow label { flex-basis: 100%; } .filepick { grid-template-columns: 1fr; } }
 
+  .langopt select { margin-top: 4px; padding: 4px 8px; font-size: 14px; }
+  .langopt .lglobe { width: 22px; height: 22px; color: var(--acc-t); }
   .hero > .heroopts { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
   .heroopts .opt { border-top: 0; }
   /* zložljivi sklopi */
@@ -306,6 +308,7 @@
   <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 12h18M3 8v8M21 8v8M8 10v4M12 10v4M16 10v4"/></symbol>
   <symbol id="i-angle" viewBox="0 0 24 24"><path d="M3 20h18L3 6z"/><path d="M8 20a5 5 0 0 0-1.5-3.6"/></symbol>
   <symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
 </svg>
 
@@ -317,6 +320,7 @@
         Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.</p>
     </div>
     <div class="heroopts">
+      <label class="opt tvopt langopt"><svg class="i lglobe" aria-hidden="true"><use href="#i-globe"/></svg><span>Jezik / Language<small><select id="langSel"><option value="en">English</option><option value="sl">Slovenščina</option></select></small></span></label>
       <label class="opt tvopt"><input id="lightMode" type="checkbox"><span><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg> Svetli način<small>izklopljeno = temni</small></span></label>
       <label class="opt tvopt"><input id="tvMode" type="checkbox"><span><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg> TV način<small>večji prikaz, daljinec</small></span></label>
     </div>
@@ -482,7 +486,13 @@
     <div id="histList" style="overflow-x:auto"></div>
     <div class="row"><button id="histExport"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg> Izvozi vse (JSON)</button></div>
   </details>
-  <p class="muted" style="font-size:13px;text-align:center">Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek
+  <section class="sec" id="appBox" hidden>
+    <h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></span>Aplikacija za Android <span class="tag" id="appVer"></span></h2>
+    <div class="muted" style="font-size:13px;margin-bottom:8px">Novo različico domyos-trail.html izbereš z USB ključka ali iz mape na TV. Nastavitve, poti in zgodovina ostanejo.</div>
+    <div class="row"><button id="htmlLoad"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg>Naloži novo različico strani (HTML)</button><button id="htmlReset">Vrni vgrajeno različico</button></div>
+    <div id="appHtmlInfo" class="muted" style="font-size:13px"></div>
+  </section>
+  <p class="muted" style="font-size:13px;text-align:center" id="browserNote">Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek
      <code>http://localhost</code>. Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.</p>
 </div>
 
@@ -550,6 +560,11 @@
      ==================================================================== -->
 <script id="core">
 'use strict';
+
+// ---------- jezik: angleščina (privzeto) ali slovenščina; izbira se shrani, sprememba ponovno naloži stran
+const LANG = (() => { try { return (typeof localStorage !== 'undefined' && localStorage.getItem('domyos-trail:lang')) || 'en'; } catch (_) { return 'en'; } })();
+const EN = LANG !== 'sl';
+const tr = (sl, en) => (EN ? en : sl);
 
 // ---------- protokol Domyos (po QZ) ----------
 const UART_SERVICE = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
@@ -715,7 +730,7 @@ function makeRoute(raw, name = '') {
     }
     pts.push({ lat: r.lat, lon: r.lon, ele, d: dist, tArr: t, tDep: t });
   }
-  if (pts.length < 2) throw new Error('GPX ne vsebuje vsaj dveh točk poti.');
+  if (pts.length < 2) throw new Error(tr('GPX ne vsebuje vsaj dveh točk poti.', 'The GPX file has fewer than two track points.'));
 
   const length = pts[pts.length - 1].d;
   const STEP = 10, RADIUS = 3;
@@ -1011,14 +1026,14 @@ function terrainHints(events, d) {
   for (const e of events) {
     if (e.kind === 'turn') {
       const ahead = e.d - d;
-      if (!turn && ahead > -5 && ahead <= 100) turn = `${e.dir === 'left' ? '↰ Zavoj levo' : '↱ Zavoj desno'} ${ahead <= 5 ? 'zdaj' : 'čez ' + roundTo(ahead, 10) + ' m'}`;
+      if (!turn && ahead > -5 && ahead <= 100) turn = `${e.dir === 'left' ? tr('↰ Zavoj levo', '↰ Left turn') : tr('↱ Zavoj desno', '↱ Right turn')} ${ahead <= 5 ? tr('zdaj', 'now') : tr('čez ', 'in ') + roundTo(ahead, 10) + ' m'}`;
       continue;
     }
     if (terrain) continue;
-    const name = e.kind === 'climb' ? '▲ Hrib' : '▼ Spust', sign = e.gain >= 0 ? '+' : '−';
+    const name = e.kind === 'climb' ? tr('▲ Hrib', '▲ Climb') : tr('▼ Spust', '▼ Descent'), sign = e.gain >= 0 ? '+' : '−';
     const info = `${sign}${Math.round(Math.abs(e.gain))} m, ${Math.abs(e.avg).toFixed(0)} %`;
-    if (d >= e.d && d < e.end) terrain = `${name}: še ${roundTo(e.end - d, 10)} m (${info})`;
-    else if (e.d > d && e.d - d <= 150) terrain = `${name} ${e.d - d < 5 ? 'se začne zdaj' : 'čez ' + roundTo(e.d - d, 10) + ' m'} · ${Math.round(e.len)} m, ${info}`;
+    if (d >= e.d && d < e.end) terrain = `${name}: ${tr('še', '')} ${roundTo(e.end - d, 10)} m${tr('', ' left')} (${info})`.replace(':  ', ': ');
+    else if (e.d > d && e.d - d <= 150) terrain = `${name} ${e.d - d < 5 ? tr('se začne zdaj', 'starts now') : tr('čez ', 'in ') + roundTo(e.d - d, 10) + ' m'} · ${Math.round(e.len)} m, ${info}`;
   }
   return { terrain, turn };
 }
@@ -1034,7 +1049,7 @@ function nearbyRunner(others, me, range = 60) {
 }
 function runnerText(nr) {
   const a = roundTo(Math.abs(nr.gap), 5);
-  return a < 5 ? `${nr.name} je tik ob tebi` : `${nr.name} je ${a} m ${nr.gap > 0 ? 'pred' : 'za'} mano`;
+  return a < 5 ? tr(`${nr.name} je tik ob tebi`, `${nr.name} is right next to you`) : tr(`${nr.name} je ${a} m ${nr.gap > 0 ? 'pred' : 'za'} mano`, `${nr.name} is ${a} m ${nr.gap > 0 ? 'ahead' : 'behind'}`);
 }
 
 /** Kje v prizoru videa je duhec tekmeca (deleži višine zaslona); gap > 0 = pred menoj. null = za mano ali predaleč. */
@@ -1053,6 +1068,11 @@ function spokenDuration(sec) {
   const m = Math.floor(sec / 60), r = sec % 60;
   const form = (n, w) => { const k = n % 100; return `${n} ${k === 1 ? w[0] : k === 2 ? w[1] : k === 3 || k === 4 ? w[2] : w[3]}`; };
   const parts = [];
+  if (EN) {                                                                   // angleško: 1 minute, 2 minutes
+    if (m > 0) parts.push(m + (m === 1 ? ' minute' : ' minutes'));
+    if (r > 0 || m === 0) parts.push(r + (r === 1 ? ' second' : ' seconds'));
+    return parts.join(' ');
+  }
   if (m > 0) parts.push(form(m, ['minuta', 'minuti', 'minute', 'minut']));
   if (r > 0 || m === 0) parts.push(form(r, ['sekunda', 'sekundi', 'sekunde', 'sekund']));
   return parts.join(' ');
@@ -1060,10 +1080,10 @@ function spokenDuration(sec) {
 
 /** Glasovni klic po kilometru: tempo (čas za ta kilometer), utrip, mesto v dirki. */
 function kmAnnouncement({ km, splitS, hr = 0, place = 0, total = 0 }) {
-  let t = `Kilometer ${km}. Čas ${spokenDuration(splitS)}.`;
-  if (hr > 0) t += ` Utrip ${Math.round(hr)}.`;
-  if (total > 1) t += ` Mesto ${place} od ${total}.`;
-  return { text: t, short: `${km}. km · ${Math.floor(splitS / 60)}:${String(Math.round(splitS % 60)).padStart(2, '0')}/km${hr > 0 ? ' · ' + Math.round(hr) + ' bpm' : ''}${total > 1 ? ' · ' + place + '. mesto' : ''}` };
+  let t = tr(`Kilometer ${km}. Čas ${spokenDuration(splitS)}.`, `Kilometer ${km}. Split ${spokenDuration(splitS)}.`);
+  if (hr > 0) t += tr(` Utrip ${Math.round(hr)}.`, ` Heart rate ${Math.round(hr)}.`);
+  if (total > 1) t += tr(` Mesto ${place} od ${total}.`, ` Position ${place} of ${total}.`);
+  return { text: t, short: `${km}. km · ${Math.floor(splitS / 60)}:${String(Math.round(splitS % 60)).padStart(2, '0')}/km${hr > 0 ? ' · ' + Math.round(hr) + ' bpm' : ''}${total > 1 ? ' · ' + tr(place + '. mesto', 'P' + place) : ''}` };
 }
 
 /** Mercatorjeva projekcija: slikovne točke (256 px ploščice) pri povečavi z. */
@@ -1075,20 +1095,20 @@ function mercatorPx(lat, lon, z) {
 // ---------------------------------------------------------------- programi (intervali), cilji, avto-premor
 const mmss = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = sec % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0'); };
-const numSl = (x, d = 1) => String(+x.toFixed(d)).replace('.', ',');
+const numSl = (x, d = 1) => (EN ? String(+x.toFixed(d)) : String(+x.toFixed(d)).replace('.', ','));
 
 /** Program: "10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi)". Trajanje: m:ss, 5min, 90s, 400m, 1km. Hitrost: 12 (km/h) ali tempo 5:00/km. */
 function parseProgram(text) {
   let src = String(text || '').trim();
-  if (!src) return { error: 'Program je prazen.' };
+  if (!src) return { error: tr('Program je prazen.', 'The program is empty.') };
   const re = /(\d+)\s*[x×]\s*\(([^()]*)\)/;
   for (let g = 0; re.test(src) && g < 30; g++) src = src.replace(re, (_, n, inner) => Array(Math.min(Math.max(+n, 1), 100)).fill(inner).join(';'));
-  if (/[()]/.test(src)) return { error: 'Oklepaji niso pravilni (podprta je ena raven: 6x(…)).' };
+  if (/[()]/.test(src)) return { error: tr('Oklepaji niso pravilni (podprta je ena raven: 6x(…)).', 'Brackets are not balanced (one level is supported: 6x(…)).') };
   const segments = [];
   for (const raw of src.split(/[;\n]+/)) {
     const line = raw.trim(); if (!line) continue;
     const m = /^(\d+:\d{2}|\d+(?:[.,]\d+)?\s*(?:min|km|s|m))\s+(\d+:\d{2}\s*\/\s*km|\d+(?:[.,]\d+)?)(?:\s*km\/h)?(?:\s+(.+))?$/i.exec(line);
-    if (!m) return { error: `Ne razumem vrstice »${line}« (primer: 2:00 12 Hitro).` };
+    if (!m) return { error: tr(`Ne razumem vrstice »${line}« (primer: 2:00 12 Hitro).`, `Cannot read the line "${line}" (example: 2:00 12 Fast).`) };
     const d = m[1].toLowerCase().replace(/\s+/g, '');
     let kind = 'time', amount;
     if (d.includes(':')) { const [a, b] = d.split(':'); amount = +a * 60 + +b; }
@@ -1097,12 +1117,12 @@ function parseProgram(text) {
     let speed;
     if (m[2].includes(':')) { const [a, b] = m[2].replace(/\s|\/km/gi, '').split(':'); speed = 3600 / (+a * 60 + +b); }
     else speed = parseFloat(m[2].replace(',', '.'));
-    if (!(amount > 0)) return { error: `Trajanje mora biti večje od 0 (»${line}«).` };
-    if (!(speed >= 2 && speed <= 25)) return { error: `Hitrost mora biti med 2 in 25 km/h (»${line}«).` };
-    segments.push({ kind, amount, speedKmh: Math.round(speed * 10) / 10, name: (m[3] || '').trim() || `Odsek ${segments.length + 1}` });
-    if (segments.length > 300) return { error: 'Preveč odsekov (največ 300).' };
+    if (!(amount > 0)) return { error: tr(`Trajanje mora biti večje od 0 (»${line}«).`, `Duration must be greater than 0 ("${line}").`) };
+    if (!(speed >= 2 && speed <= 25)) return { error: tr(`Hitrost mora biti med 2 in 25 km/h (»${line}«).`, `Speed must be between 2 and 25 km/h ("${line}").`) };
+    segments.push({ kind, amount, speedKmh: Math.round(speed * 10) / 10, name: (m[3] || '').trim() || tr(`Odsek ${segments.length + 1}`, `Segment ${segments.length + 1}`) });
+    if (segments.length > 300) return { error: tr('Preveč odsekov (največ 300).', 'Too many segments (max 300).') };
   }
-  if (!segments.length) return { error: 'Program je prazen.' };
+  if (!segments.length) return { error: tr('Program je prazen.', 'The program is empty.') };
   const timeS = segments.filter((x) => x.kind === 'time').reduce((a, x) => a + x.amount, 0);
   const distM = segments.filter((x) => x.kind === 'dist').reduce((a, x) => a + x.amount, 0);
   return { segments, timeS, distM, mixed: timeS > 0 && distM > 0 };
@@ -1132,11 +1152,11 @@ function rampSpeed(cur, target, maxUp = 1, maxDown = 1.5) {
 }
 
 function segmentAnnouncement(seg, next) {
-  if (!seg) return { text: 'Program je končan.', short: '✓ Program končan' };
-  const amt = seg.kind === 'time' ? spokenDuration(seg.amount) : (seg.amount >= 1000 ? numSl(seg.amount / 1000, 2) + ' kilometra' : Math.round(seg.amount) + ' metrov');
+  if (!seg) return { text: tr('Program je končan.', 'Program complete.'), short: tr('✓ Program končan', '✓ Program complete') };
+  const amt = seg.kind === 'time' ? spokenDuration(seg.amount) : (seg.amount >= 1000 ? numSl(seg.amount / 1000, 2) + tr(' kilometra', ' kilometers') : Math.round(seg.amount) + tr(' metrov', ' meters'));
   const shortAmt = seg.kind === 'time' ? mmss(seg.amount) : (seg.amount >= 1000 ? numSl(seg.amount / 1000, 2) + ' km' : Math.round(seg.amount) + ' m');
-  let text = `${seg.name}. ${amt}, ${numSl(seg.speedKmh)} kilometrov na uro.`;
-  if (next) text += ` Nato ${next.name}.`;
+  let text = `${seg.name}. ${amt}, ${numSl(seg.speedKmh)} ${tr('kilometrov na uro', 'kilometers per hour')}.`;
+  if (next) text += tr(` Nato ${next.name}.`, ` Then ${next.name}.`);
   return { text, short: `▶ ${seg.name} · ${numSl(seg.speedKmh)} km/h · ${shortAmt}` };
 }
 
@@ -1155,15 +1175,15 @@ function goalStatus(goal, elapsedS, distM) {
     const target = goal.value * 1000, frac = Math.min(distM / target, 1), remaining = Math.max(target - distM, 0), done = distM >= target;
     const projectedS = distM > 20 && elapsedS > 5 ? elapsedS * target / distM : null;
     const deltaS = goal.timeS > 0 ? goal.timeS * frac - elapsedS : null;          // + = pred načrtom
-    let text = `Cilj ${numSl(goal.value, 2)} km · še ${numSl(remaining / 1000, 2)} km`;
-    if (deltaS !== null && elapsedS > 10) text += ` · ${deltaS >= 0 ? '+' : '−'}${mmss(Math.abs(deltaS))} ${deltaS >= 0 ? 'pred' : 'za'} načrtom`;
-    else if (projectedS) text += ` · napoved ${mmss(projectedS)}`;
+    let text = tr(`Cilj ${numSl(goal.value, 2)} km · še ${numSl(remaining / 1000, 2)} km`, `Goal ${numSl(goal.value, 2)} km · ${numSl(remaining / 1000, 2)} km to go`);
+    if (deltaS !== null && elapsedS > 10) text += ` · ${deltaS >= 0 ? '+' : '−'}${mmss(Math.abs(deltaS))} ${deltaS >= 0 ? tr('pred načrtom', 'ahead of plan') : tr('za načrtom', 'behind plan')}`;
+    else if (projectedS) text += ` · ${tr('napoved', 'projected')} ${mmss(projectedS)}`;
     return { kind: 'dist', frac, remaining, done, projectedS, deltaS, text };
   }
   const target = goal.value * 60, frac = Math.min(elapsedS / target, 1), remaining = Math.max(target - elapsedS, 0), done = elapsedS >= target;
   const projectedDistM = elapsedS > 5 && distM > 20 ? distM * target / elapsedS : null;
   return { kind: 'time', frac, remaining, done, projectedDistM, deltaS: null,
-           text: `Cilj ${numSl(goal.value, 0)} min · še ${mmss(remaining)}${projectedDistM ? ` · napoved ${numSl(projectedDistM / 1000, 2)} km` : ''}` };
+           text: tr(`Cilj ${numSl(goal.value, 0)} min · še ${mmss(remaining)}`, `Goal ${numSl(goal.value, 0)} min · ${mmss(remaining)} to go`) + (projectedDistM ? ` · ${tr('napoved', 'projected')} ${numSl(projectedDistM / 1000, 2)} km` : '') };
 }
 
 /** Samodejni premor: steza stoji vsaj holdS po tem, ko je že tekla → 'pause'; spet teče → 'resume'. */
@@ -1178,7 +1198,7 @@ class PauseDetector {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { runnerPace, parseProgram, ProgramRunner, rampSpeed, segmentAnnouncement, parseGoalTime, goalStatus, PauseDetector, mmss, treadmillIncline, spokenDuration, kmAnnouncement, ghostView, routeEvents, terrainHints, nearbyRunner, runnerText, mercatorPx, runningPowerW, paceRunner, ghostRunner, raceStandings, placement, parseHeartRate, summarize, toTcx, checksum, chunksOf, noOpCmd, stopCmd, speedInclineCmd, fanCmd, displayCmd, initSequence,
+  module.exports = { tr, EN, runnerPace, parseProgram, ProgramRunner, rampSpeed, segmentAnnouncement, parseGoalTime, goalStatus, PauseDetector, mmss, treadmillIncline, spokenDuration, kmAnnouncement, ghostView, routeEvents, terrainHints, nearbyRunner, runnerText, mercatorPx, runningPowerW, paceRunner, ghostRunner, raceStandings, placement, parseHeartRate, summarize, toTcx, checksum, chunksOf, noOpCmd, stopCmd, speedInclineCmd, fanCmd, displayCmd, initSequence,
                      parseStatus, PacketAssembler, makeRoute, RouteSync, hex, haversine };
 }
 </script>
@@ -1203,7 +1223,7 @@ class DomyosLink {
   }
 
   async connect() {
-    this.onMessage('Povezujem …');
+    this.onMessage(tr('Povezujem …', 'Connecting …'));
     this.device.addEventListener('gattserverdisconnected', () => this.onDisconnected());
     await this.attach();
     if (this.disposed) { try { this.device.gatt.disconnect(); } catch (_) {} return; }   // medtem preklicano
@@ -1224,7 +1244,7 @@ class DomyosLink {
     this.asm = new PacketAssembler();
     this.ackResolve = null;
     this.connected = true;
-    this.onMessage('Povezano');
+    this.onMessage(tr('Povezano', 'Connected'));
     initSequence().forEach((c) => this.enqueue(c));   // brez zagona traku
     this.initDone = true;
   }
@@ -1239,13 +1259,13 @@ class DomyosLink {
     if (this.reconnecting) return;
     this.reconnecting = true;
     for (let i = 1; i <= 40 && !this.disposed; i++) {
-      this.onMessage(`Povezava prekinjena, poskušam znova (${i}) …`);
+      this.onMessage(tr(`Povezava prekinjena, poskušam znova (${i}) …`, `Connection lost, retrying (${i}) …`));
       await sleep(Math.min(1000 * i, 5000));
       if (this.disposed) break;
-      try { await this.attach(); this.onMessage('Ponovno povezano'); this.reconnecting = false; return; } catch (_) { /* naslednji poskus */ }
+      try { await this.attach(); this.onMessage(tr('Ponovno povezano', 'Reconnected')); this.reconnecting = false; return; } catch (_) { /* naslednji poskus */ }
     }
     this.reconnecting = false;
-    if (!this.disposed) this.onMessage('Povezave ni mogoče obnoviti. Uporabi tipko Stop na konzoli.');
+    if (!this.disposed) this.onMessage(tr('Povezave ni mogoče obnoviti. Uporabi tipko Stop na konzoli.', 'Could not reconnect. Use the Stop key on the console.'));
   }
 
   requestIncline(pct) { this.wantIncline = Math.round(Math.min(Math.max(pct, 0), this.maxIncline) * 2) / 2; }
@@ -1254,14 +1274,14 @@ class DomyosLink {
   clearSpeed() { this.wantSpeed = null; }
 
   async stop() {
-    if (!this.connected) { this.onMessage('NI POVEZAVE: ukaza za ustavitev ni mogoče poslati. Uporabi tipko Stop na konzoli!'); return; }
+    if (!this.connected) { this.onMessage(tr('NI POVEZAVE: ukaza za ustavitev ni mogoče poslati. Uporabi tipko Stop na konzoli!', 'NOT CONNECTED: the stop command cannot be sent. Use the Stop key on the console!')); return; }
     this.enqueue(stopCmd()); await this.tail;
   }
 
   enqueue(c) {
     this.pending++;
     this.tail = this.tail.then(() => this.sendNow(c))
-      .catch((e) => { if (!this.disposed) this.onMessage('Napaka pri pisanju: ' + e); })
+      .catch((e) => { if (!this.disposed) this.onMessage(tr('Napaka pri pisanju: ', 'Write error: ') + e); })
       .finally(() => { this.pending--; });
   }
 
@@ -1328,12 +1348,12 @@ class DomyosLink {
     if (this.lastButton[code] && now - this.lastButton[code] < 2000) return; // debounce
     this.lastButton[code] = now;
     if (code === BTN_START) {
-      this.onMessage('Tipka Start');
+      this.onMessage(tr('Tipka Start', 'Start key'));
       if (this.lastSpeed === 0) this.lastSpeed = 0.5;
       initSequence({ startTape: true, lastSpeedKmh: this.lastSpeed, lastInclinePct: this.lastIncline })
         .forEach((c) => this.enqueue(c));
     } else {
-      this.onMessage('Tipka Stop');
+      this.onMessage(tr('Tipka Stop', 'Stop key'));
       this.enqueue(stopCmd());
     }
   }
@@ -1362,11 +1382,11 @@ class HrLink {
       this.onHr(parseHeartRate(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)));
     });
     await ch.startNotifications();
-    this.onMessage('povezano');
+    this.onMessage(tr('povezano', 'connected'));
   }
   async reconnect() {
     for (let i = 1; i <= 40 && !this.disposed; i++) {
-      this.onMessage(`prekinjeno, poskušam znova (${i}) …`);
+      this.onMessage(tr(`prekinjeno, poskušam znova (${i}) …`, `disconnected, retrying (${i}) …`));
       await sleep(Math.min(1000 * i, 5000));
       try { await this.attach(); return; } catch (_) { /* naslednji poskus */ }
     }
@@ -1377,7 +1397,7 @@ class HrLink {
 class SimLink {
   constructor({ onStatus, onMessage }) {
     this.onStatus = onStatus; this.speed = 8; this.incline = 0; this.dist = 0; this.kcal = 0;
-    onMessage('Simulirana steza (↑ ↓ spremenita hitrost)');
+    onMessage(tr('Simulirana steza (↑ ↓ spremenita hitrost)', 'Simulated treadmill (↑ ↓ change speed)'));
     this.timer = setInterval(() => this.emit(), 500);
     setTimeout(() => this.emit(), 0);
     this.key = (e) => {
@@ -1409,7 +1429,25 @@ class SimLink {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (n, c = '') => `<svg class="i${c ? ' ' + c : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-const fx = (x, d = 1) => (isFinite(x) ? x : 0).toFixed(d).replace('.', ',');           // slovenska decimalna vejica
+const fx = (x, d = 1) => { const t = (isFinite(x) ? x : 0).toFixed(d); return EN ? t : t.replace('.', ','); };           // slovenska decimalna vejica
+const STATIC_EN = {"Video in GPX pot, sinhronizirana s hitrostjo tekaške steze Domyos T540C. Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.": "Route video and GPX track, synced to the speed of a Domyos T540C treadmill. Start the belt with the Start key on the console; the app reads the speed and sets the incline.","Svetli način": "Light mode","izklopljeno = temni": "off = dark","TV način": "TV mode","večji prikaz, daljinec": "larger display, remote control","Jezik": "Language","Pot in video": "Route and video","obvezno": "required","GPX pot": "GPX route","izberi datoteko (mp4)": "choose a file (mp4)","izberi datoteko .gpx": "choose a .gpx file","ni videa": "no video","Začetni zamik videa (s)": "Video start offset (s)","Čas v videu, kjer se začne pot (preskoči uvodne napise). Med tekom ga popraviš s tipkama [ in ] za ±1 s.": "Time in the video where the route starts (skips intro titles). During the run, adjust it with the [ and ] keys by ±1 s.","Uporabi čase iz GPX": "Use GPX timestamps","video sledi ritmu, s katerim je bila pot posneta, namesto enakomerne hitrosti": "the video follows the pace at which the route was recorded instead of a constant speed","Shranjene poti": "Saved routes","Steza in naprave": "Treadmill and devices","Simulirana steza": "Simulated treadmill","brez naprave; hitrost s tipkama ↑ ↓": "no device; change speed with ↑ ↓","Poišči in poveži stezo": "Find and connect treadmill","Izberi drugo napravo": "Choose another device","Prikaži vse Bluetooth naprave": "Show all Bluetooth devices","če se steza ne pokaže na seznamu": "if the treadmill does not appear in the list","Največji naklon za stezo": "Maximum treadmill incline","Poveži merilnik utripa": "Connect heart rate monitor","neobvezno · pas ali zapestnica z oddajo utripa prek Bluetooth": "optional · chest strap or band that broadcasts heart rate over Bluetooth","Nastavitve steze": "Treadmill settings","Tvoja teža (kg)": "Your weight (kg)","za oceno moči": "for the power estimate","Ravna pot = naklon (%)": "Flat route = incline (%)","Običajno 1 %: nadomesti zračni upor, ki ga na stezi ni. Klanci s poti se prištejejo temu naklonu.": "Usually 1 %: it replaces the air resistance missing on a treadmill. Route gradients are added to this incline.","Upočasnitev ob ustavljanju (km/h na s)": "Slow-down rate when stopping (km/h per s)","Gumb »Pavza« (ali OK na daljincu) ustavlja postopoma s to hitrostjo; drugi pritisk ustavi takoj. Nadaljuješ s tipko Start na konzoli. Tipka Stop na konzoli vedno deluje takoj.": "The Pause button (or OK on the remote) slows down at this rate; a second press stops immediately. Resume with the Start key on the console. The console Stop key always works immediately.","Program in cilj": "Program and goal","neobvezno": "optional","Zapis programa": "Program syntax","Vsaka vrstica: trajanje (2:00, 5min, 90s, 400m, 1km), hitrost (12 ali tempo 5:00/km) in ime. Ponovitve: 6x(…; …). Hitrosti prilagodi sebi!": "Each line: duration (2:00, 5min, 90s, 400m, 1km), speed (12 or pace 5:00/km) and a name. Repeats: 6x(…; …). Adjust the speeds to yourself!","Program sam nastavlja hitrost steze": "The program sets the treadmill speed","previdno in počasi; če hitrost spremeniš na konzoli, program do naslednjega odseka miruje": "gently and gradually; if you change the speed on the console, the program pauses until the next segment","Največja hitrost programa (km/h)": "Maximum program speed (km/h)","Glasovna navodila programa in cilja": "Voice guidance for program and goal","odsek, odštevanje, cilj dosežen": "segment, countdown, goal reached","Cilj": "Goal","brez cilja": "no goal","razdalja (km)": "distance (km)","čas (min)": "time (min)","ciljni čas": "target time","Pri cilju z razdaljo lahko vpišeš še ciljni čas: med tekom vidiš, koliko si pred ali za načrtom. Steza se ob cilju ne ustavi sama.": "With a distance goal you can also enter a target time: during the run you see how far ahead of or behind plan you are. The treadmill does not stop by itself at the goal.","Virtualni tekmeci": "Virtual opponents","neobvezno · največ 6": "optional · max 6","Tekač z enakomernim tempom": "Runner at a steady pace","Dodaj tekača": "Add runner","Naključni tekmeci": "Random opponents","1 tekač": "1 runner","2 tekača": "2 runners","3 tekači": "3 runners","4 tekači": "4 runners","5 tekačev": "5 runners","tempo od": "pace from","do": "to","Dodaj naključne": "Add random","Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.": "Each gets a random name and a pace within the chosen range; during the run it varies slightly (speeds up, eases off) like a real runner.","Duh prejšnje vadbe": "Ghost of a previous workout","Dodaj duha": "Add ghost","Moj najboljši čas na poti": "My best time on this route","Na startu": "On the start line","Odstrani vse": "Remove all","Tekmeci na vzponih upočasnijo": "Opponents slow down on climbs","nastavljeni tempo velja za ravnino": "the set pace applies to flat ground","Duhci tekmecev na videu": "Opponent ghosts on the video","svetle sive figure pred tabo, ko je tekmec v bližini": "light grey figures ahead of you when an opponent is close","Med tekom": "During the run","namigi · glas": "hints · voice","Obvestila na zaslonu": "On-screen hints","hrib ali spust čez 50 m, zavoji, tekmec 20 m pred/za mano, prehitevanje": "climb or descent in 50 m, turns, opponent 20 m ahead/behind, overtaking","Glasovni klic po vsakem kilometru": "Voice call after every kilometer","čas, utrip, mesto; deluje tudi brez drugih namigov": "time, heart rate, position; works even without other hints","Glasovna obvestila": "Voice announcements","govor brskalnika; slovenski glas je odvisen od sistema": "browser speech; the available voice depends on the system","Vir ploščic zemljevida": "Map tile source","Prazno = OpenStreetMap. Ta ploščice dovoli samo, ko je aplikacija odprta prek strežnika (http:// ali https://), ker zahteva glavo Referer, ki je brskalnik pri datoteki (file://) ne pošlje. Lasten vir: naslov z {z}, {x} in {y}, npr. od MapTiler ali Thunderforest z brezplačnim ključem, recimo https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=TVOJ_KLJUČ": "Empty = OpenStreetMap. It only serves tiles when the app is opened via a server (http:// or https://), because it requires a Referer header that the browser does not send for a file (file://). Custom source: an address with {z}, {x} and {y}, e.g. from MapTiler or Thunderforest with a free key, such as https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=YOUR_KEY","Ob koncu poti se steza samodejno postopoma ustavi in vadba se konča.": "At the end of the route the treadmill slows down and stops automatically and the workout ends.","Velikost prikaza": "Display size","med tekom": "during the run","Spreminjaš lahko tudi med tekom (gumba »Prikaz −/+«, tipki − in +). Zemljevid 0 % = skrit.": "You can also change it during the run (Display −/+ buttons, − and + keys). Map 0 % = hidden.","Številke (hitrost, tempo, razdalja …)": "Numbers (speed, pace, distance …)","Zemljevid": "Map","Namigi, obvestila in program": "Hints, messages and program","Lestvica tekmecev": "Opponent leaderboard","Profil poti": "Route profile","Začni": "Start","Zgodovina vadb": "Workout history","Izvozi vse (JSON)": "Export all (JSON)","Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek": "Requires Chrome or Edge. Open the file directly or via",". Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.": ". On first connection, choose the treadmill in the Bluetooth device list.","❚❚ PAVZA": "❚❚ PAUSE","Hitrost −0,1": "Speed −0.1","Hitrost +0,1": "Speed +0.1","Celozaslonski": "Fullscreen","Prikaz −": "Display −","Prikaz +": "Display +","Končaj": "Finish","Zapreti aplikacijo?": "Close the app?","Shranjene nastavitve in zgodovina ostanejo.": "Saved settings and history are kept.","Ostani": "Stay","Zapri aplikacijo": "Close app","Potrdi": "OK","Prekliči": "Cancel","Povzetek vadbe": "Workout summary","Prenesi TCX (Strava, Garmin)": "Download TCX (Strava, Garmin)","Zapri": "Close","Aplikacija za Android": "Android app","Naloži novo različico strani (HTML)": "Load a new page version (HTML)","Vrni vgrajeno različico": "Restore built-in version","Novo različico domyos-trail.html izbereš z USB ključka ali iz mape na TV. Nastavitve, poti in zgodovina ostanejo.": "Choose a new domyos-trail.html from a USB stick or a folder on the TV. Settings, routes and history are kept.","Pomoč": "Help","10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje": "10:00 8 Warm-up; 6x(2:00 12 Fast; 1:00 8 Easy); 5:00 7 Cool-down","npr. 30:00": "e.g. 30:00","Ime (npr. Ana)": "Name (e.g. Anna)","tempo m:ss /km ali km/h": "pace m:ss /km or km/h","Število naključnih tekmecev": "Number of random opponents","samodejno (OpenStreetMap)": "automatic (OpenStreetMap)","tipka OK / Enter": "OK / Enter key","tipka ,": ", key","tipka .": ". key","tipka F": "F key","tipka −": "− key","tipka +": "+ key"};
+/** Prevod statičnih besedil strani (izvirnik je slovenski); teče enkrat ob zagonu, če je izbrana angleščina. */
+function applyStaticLang() {
+  if (!EN) return;
+  const W = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement && /^(SCRIPT|STYLE)$/.test(n.parentElement.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  const nodes = []; while (W.nextNode()) nodes.push(W.currentNode);
+  for (const n of nodes) {
+    const key = n.nodeValue.replace(/\s+/g, ' ').trim(); if (!key) continue;
+    const en = STATIC_EN[key]; if (en === undefined) continue;
+    const lead = n.nodeValue.match(/^\s*/)[0], trail = n.nodeValue.match(/\s*$/)[0];
+    n.nodeValue = lead + en + trail;
+  }
+  for (const el of document.querySelectorAll('[placeholder],[title],[aria-label]')) {
+    for (const a of ['placeholder', 'title', 'aria-label']) { const v = el.getAttribute(a); if (v && STATIC_EN[v] !== undefined) el.setAttribute(a, STATIC_EN[v]); }
+  }
+  document.documentElement.lang = 'en';
+}
+applyStaticLang();
 const COLORS = ['#4fc3f7', '#ba68c8', '#81c784', '#f06292', '#ffd54f', '#a1887f'];
 const state = { video: { file: null, handle: null }, gpx: { file: null, handle: null }, route: null, routeId: null,
                 device: null, link: null, ctl: null, samples: [], wake: null, tcxUrl: null, race: null,
@@ -1423,7 +1461,7 @@ const fmtDur = (s) => {
 };
 const fmtPaceKmh = (kmh) => { if (kmh < 0.5) return '--:--'; const t = Math.round(3600 / kmh); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 const fmtPaceSec = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
-const fmtDate = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fmtDate = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return EN ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` : `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 function msg(text, err = false) { $('msg').textContent = text; $('msg').className = err ? 'err' : ''; }
 
 // ============================================================ IndexedDB (poti, zgodovina)
@@ -1473,7 +1511,7 @@ function loadSettings() {
   if (s.useTime !== undefined) $('useTime').checked = !!s.useTime;
   if (s.weight !== undefined) $('weight').value = s.weight;
   if (s.tvMode !== undefined) $('tvMode').checked = !!s.tvMode;
-  $('lightMode').checked = s.light !== undefined ? !!s.light : !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  $('lightMode').checked = !!s.light;                                         // privzeto temni način
   applyTheme();
   if (s.flatIncline !== undefined) $('flatIncline').value = s.flatIncline;
   if (s.oppTerrain !== undefined) $('oppTerrain').checked = !!s.oppTerrain;
@@ -1509,24 +1547,24 @@ function refresh() {
   const sim = $('simulate').checked;
   $('bleBox').hidden = sim;
   const missing = [];
-  if (!state.video.file) missing.push('video');
-  if (!state.route) missing.push('veljaven GPX');
-  if (!sim && !state.device) missing.push('steza (Poišči in poveži stezo)');
+  if (!state.video.file) missing.push(tr('video', 'video'));
+  if (!state.route) missing.push(tr('veljaven GPX', 'a valid GPX'));
+  if (!sim && !state.device) missing.push(tr('steza (Poišči in poveži stezo)', 'treadmill (Find and connect)'));
   const ready = missing.length === 0, wasReady = !$('startBtn').disabled;
   $('startBtn').disabled = !ready;
   if (ready && !wasReady && !state.ctl && isTv() && $('fieldEd').hidden && $('exitAsk').hidden)   // daljinec: ko je vse pripravljeno, skoči na Začni
     setTimeout(() => $('startBtn').focus({ focusVisible: true }), 80);
   const chip = (ok, label) => `<span class="chip${ok ? ' ok' : ''}">${ic(ok ? 'check' : 'plus')}${esc(label)}</span>`;
   $('chips').innerHTML = chip(!!state.video.file, 'Video') +
-    chip(!!state.route, state.route ? 'Pot ' + fx(state.route.length / 1000, 2) + ' km' : 'GPX pot') +
-    chip(sim || !!state.device, sim ? 'Simulacija' : state.device ? (state.device.name || 'Steza') : 'Steza');
-  if (!ready) { $('need').textContent = 'Izberi še: ' + missing.map((m) => m.replace(/ \(.*\)/, '')).join(', '); return; }
+    chip(!!state.route, state.route ? tr('Pot ', 'Route ') + fx(state.route.length / 1000, 2) + ' km' : tr('GPX pot', 'GPX route')) +
+    chip(sim || !!state.device, sim ? tr('Simulacija', 'Simulation') : state.device ? (state.device.name || tr('Steza', 'Treadmill')) : tr('Steza', 'Treadmill'));
+  if (!ready) { $('need').textContent = tr('Izberi še: ', 'Still needed: ') + missing.map((m) => m.replace(/ \(.*\)/, '')).join(', '); return; }
   const parts = [], st = routeStats(state.route);
   parts.push('↑' + Math.round(st.up) + ' m');
-  if (state.opps.length) parts.push(state.opps.length + (state.opps.length === 1 ? ' tekmec' : state.opps.length === 2 ? ' tekmeca' : state.opps.length <= 4 ? ' tekmeci' : ' tekmecev'));
+  if (state.opps.length) parts.push(state.opps.length + (EN ? (state.opps.length === 1 ? ' opponent' : ' opponents') : state.opps.length === 1 ? ' tekmec' : state.opps.length === 2 ? ' tekmeca' : state.opps.length <= 4 ? ' tekmeci' : ' tekmecev'));
   const pt = $('progTag') && $('progTag').classList.contains('req') ? $('progTag').textContent : '';
   if (pt) parts.push(pt);
-  $('need').textContent = 'Pripravljeno · ' + parts.join(' · ');
+  $('need').textContent = tr('Pripravljeno · ', 'Ready · ') + parts.join(' · ');
 }
 $('simulate').addEventListener('change', () => {
   if ($('simulate').checked) { state.startSeq = (state.startSeq || 0) + 1; msg(''); }   // simulacija: pozabi napako steze in prekini morebitno čakanje na povezavo
@@ -1552,7 +1590,7 @@ async function pickFile(kind) {
   if (window.showOpenFilePicker) {
     const types = kind === 'video'
       ? [{ description: 'Video', accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv'] } }]
-      : [{ description: 'GPX pot', accept: { 'application/gpx+xml': ['.gpx'], 'text/xml': ['.gpx'] } }];
+      : [{ description: tr('GPX pot', 'GPX route'), accept: { 'application/gpx+xml': ['.gpx'], 'text/xml': ['.gpx'] } }];
     const [handle] = await window.showOpenFilePicker({ types, multiple: false });
     return { handle, file: await handle.getFile() };
   }
@@ -1640,14 +1678,14 @@ function renderRouteCard() {
   const st = routeStats(route), v = typicalSpeed(), th = state.thumb && state.video.file && state.thumb.name === state.video.file.name ? state.thumb : null;
   $('rcThumb').hidden = !(th && th.url); if (th && th.url) $('rcThumb').src = th.url;
   $('rcNoVid').hidden = !!(th && th.url);
-  $('rcNoVid').querySelector('span').textContent = state.video.file ? 'nalagam sličico …' : 'ni videa';
-  if (state.video.file && th && !th.url) $('rcNoVid').querySelector('span').textContent = 'video brez predogleda';
-  $('rcDur').hidden = !(th && th.duration > 0); if (th) $('rcDur').textContent = 'video ' + fmtDur(th.duration);
+  $('rcNoVid').querySelector('span').textContent = state.video.file ? tr('nalagam sličico …', 'loading preview …') : tr('ni videa', 'no video');
+  if (state.video.file && th && !th.url) $('rcNoVid').querySelector('span').textContent = tr('video brez predogleda', 'no preview for this video');
+  $('rcDur').hidden = !(th && th.duration > 0); if (th) $('rcDur').textContent = tr('video ', 'video ') + fmtDur(th.duration);
   const item = (icon, label, val) => `<div><span>${ic(icon)}${label}</span><b>${val}</b></div>`;
-  $('rcStats').innerHTML = item('ruler', 'Razdalja', fx(route.length / 1000, 2) + ' km') + item('up', 'Vzpon', Math.round(st.up) + ' m') +
-    item('down', 'Spust', Math.round(st.down) + ' m') + item('angle', 'Najv. naklon', fx(st.maxUp) + ' %') +
-    item('clock', 'Ocena časa', fmtDur(route.length / 1000 / v * 3600)) + item('mtn', 'Višina (m)', `${Math.round(st.lo)}–${Math.round(st.hi)}`);
-  $('rcStats').title = `Ocena časa pri ${fx(v)} km/h (povprečje zadnjih vadb ali 10 km/h)`;
+  $('rcStats').innerHTML = item('ruler', tr('Razdalja', 'Distance'), fx(route.length / 1000, 2) + ' km') + item('up', tr('Vzpon', 'Ascent'), Math.round(st.up) + ' m') +
+    item('down', tr('Spust', 'Descent'), Math.round(st.down) + ' m') + item('angle', tr('Najv. naklon', 'Max grade'), fx(st.maxUp) + ' %') +
+    item('clock', tr('Ocena časa', 'Est. time'), fmtDur(route.length / 1000 / v * 3600)) + item('mtn', tr('Višina (m)', 'Elevation (m)'), `${Math.round(st.lo)}–${Math.round(st.hi)}`);
+  $('rcStats').title = tr(`Ocena časa pri ${fx(v)} km/h (povprečje zadnjih vadb ali 10 km/h)`, `Estimated time at ${fx(v)} km/h (average of recent workouts, or 10 km/h)`);
   requestAnimationFrame(() => {
     drawMiniProfile($('rcProf'), route);
     const draw = () => { if (state.route === route && !$('routeCard').hidden) drawMap($('rcMap'), route, 0, []); };
@@ -1658,7 +1696,7 @@ $('lightMode').addEventListener('change', () => { if (state.route) renderRouteCa
 
 function parseGpx(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('neveljavna XML datoteka');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(tr('neveljavna XML datoteka', 'invalid XML file'));
   let els = Array.from(doc.getElementsByTagName('trkpt'));
   if (!els.length) els = Array.from(doc.getElementsByTagName('rtept'));
   const raw = els.map((el) => ({
@@ -1676,26 +1714,26 @@ async function setGpx(file, handle) {
     const route = parseGpx(await file.text());
     state.route = route; state.gpx = { file, handle };
     state.routeId = `${file.name}|${Math.round(route.length)}`;
-    $('routeInfo').textContent = `${route.name || file.name} · ${fx(route.length / 1000, 2)} km` + (route.hasTime ? ` · s časi (${fmtDur(route.totalTime)})` : '');
+    $('routeInfo').textContent = `${route.name || file.name} · ${fx(route.length / 1000, 2)} km` + (route.hasTime ? ` · ${tr('s časi', 'with times')} (${fmtDur(route.totalTime)})` : '');
     $('gpxBtn').classList.add('ok'); renderRouteCard();
     $('useTimeRow').hidden = !route.hasTime;
     state.opps = state.opps.filter((o) => o.kind === 'pace');        // duhovi veljajo le za svojo pot
     renderOpps(); refreshGhostSelect();
     if (state.video.file) saveRouteEntry();                           // pot si zapomnimo takoj, ne šele ob zagonu vožnje
   } catch (err) {
-    $('routeInfo').textContent = 'GPX ni mogoče prebrati: ' + err.message + ' (potrebna je datoteka .gpx s točkami <trkpt> ali <rtept>)';
+    $('routeInfo').textContent = tr('GPX ni mogoče prebrati: ', 'Cannot read the GPX: ') + err.message + tr(' (potrebna je datoteka .gpx s točkami <trkpt> ali <rtept>)', ' (a .gpx file with <trkpt> or <rtept> points is required)');
     $('gpxBtn').classList.remove('ok'); renderRouteCard();
   }
   refresh();
 }
 
-$('videoBtn').onclick = async () => { try { const r = await pickFile('video'); setVideo(r.file, r.handle); } catch (e) { if (!cancelled(e)) msg('Izbira videa ni uspela: ' + e.message, true); } };
-$('gpxBtn').onclick = async () => { try { const r = await pickFile('gpx'); await setGpx(r.file, r.handle); } catch (e) { if (!cancelled(e)) msg('Izbira GPX ni uspela: ' + e.message, true); } };
+$('videoBtn').onclick = async () => { try { const r = await pickFile('video'); setVideo(r.file, r.handle); } catch (e) { if (!cancelled(e)) msg(tr('Izbira videa ni uspela: ', 'Could not choose the video: ') + e.message, true); } };
+$('gpxBtn').onclick = async () => { try { const r = await pickFile('gpx'); await setGpx(r.file, r.handle); } catch (e) { if (!cancelled(e)) msg(tr('Izbira GPX ni uspela: ', 'Could not choose the GPX: ') + e.message, true); } };
 
 // ============================================================ shranjene poti
 function storeStatus(text, bad = false) {                  // vidna diagnostika shranjevanja (da ne odpove neopazno)
   const el = $('storeInfo'); if (!el) return;
-  el.textContent = location.protocol + '// · ' + text + ' · shranjenih poti: ' + (state.savedCount || 0);
+  el.textContent = location.protocol + '// · ' + text + tr(' · shranjenih poti: ', ' · saved routes: ') + (state.savedCount || 0);
   el.style.color = bad ? '#ff8a80' : ''; el.hidden = false;
 }
 async function saveRouteEntry() {
@@ -1711,12 +1749,12 @@ async function saveRouteEntry() {
     else rec.gpxText = await state.gpx.file.text();         // brez ročajev (Android/TV): shranimo samo besedilo majhnega GPX; video ostane na ključu
     await DB.put('routes', rec);
     await renderSaved();
-    storeStatus('shranjeno: ' + rec.title);
-  } catch (e) { console.warn('shranjevanje poti ni uspelo', e); storeStatus('SHRANJEVANJE NI USPELO: ' + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
+    storeStatus(tr('shranjeno: ', 'saved: ') + rec.title);
+  } catch (e) { console.warn('shranjevanje poti ni uspelo', e); storeStatus(tr('SHRANJEVANJE NI USPELO: ', 'SAVING FAILED: ') + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
 }
 async function renderSaved() {
   let rs = [];
-  try { rs = (await DB.getAll('routes')).sort((a, b) => b.lastUsed - a.lastUsed); } catch (e) { storeStatus('BRANJE NI USPELO: ' + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
+  try { rs = (await DB.getAll('routes')).sort((a, b) => b.lastUsed - a.lastUsed); } catch (e) { storeStatus(tr('BRANJE NI USPELO: ', 'READING FAILED: ') + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
   state.savedCount = rs.length;
   $('savedBox').hidden = !rs.length;
   const spark = (pr) => {
@@ -1728,7 +1766,7 @@ async function renderSaved() {
   $('savedList').innerHTML = rs.map((r) =>
     `<div class="scard"><div class="sthumb">${r.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb) ? `<img src="${r.thumb}" alt="">` : ic('video')}</div>
      <div class="sinfo"><b>${esc(r.title)}</b><span class="muted">${fx(r.lengthM / 1000, 2)} km${r.ascentM ? ' · ↑' + Math.round(r.ascentM) + ' m' : ''} · ${esc(r.videoName)}</span>${spark(r.prof)}</div>
-     <div class="sbtn"><button data-act="load" data-key="${esc(r.key)}">Naloži</button><button data-act="del" data-key="${esc(r.key)}" class="ibtn" title="Odstrani">${ic('x')}</button></div></div>`).join('');
+     <div class="sbtn"><button data-act="load" data-key="${esc(r.key)}">${tr('Naloži', 'Load')}</button><button data-act="del" data-key="${esc(r.key)}" class="ibtn" title="${tr('Odstrani', 'Remove')}">${ic('x')}</button></div></div>`).join('');
 }
 async function ensurePerm(h) {
   if (!h.queryPermission) return true;
@@ -1739,7 +1777,7 @@ async function loadSavedRoute(r, interactive) {
   if (r.videoHandle) {
     if (interactive) {
       const ok = await Promise.all([ensurePerm(r.videoHandle), ensurePerm(r.gpxHandle)]);   // oba hkrati (ena uporabnikova kretnja)
-      if (!ok.every(Boolean)) throw new Error('dostop do datotek ni bil odobren');
+      if (!ok.every(Boolean)) throw new Error(tr('dostop do datotek ni bil odobren', 'file access was not granted'));
     } else if (!r.videoHandle.queryPermission || (await r.videoHandle.queryPermission({ mode: 'read' })) !== 'granted'
             || (await r.gpxHandle.queryPermission({ mode: 'read' })) !== 'granted') return false;
     setVideo(await r.videoHandle.getFile(), r.videoHandle);
@@ -1747,16 +1785,16 @@ async function loadSavedRoute(r, interactive) {
   } else if (r.gpxText || r.gpxBlob) {                      // video ni shranjen: naložimo pot, video izbereš s ključa
     await setGpx(new File([r.gpxText !== undefined ? r.gpxText : r.gpxBlob], r.gpxName, { type: 'application/gpx+xml' }), null);
     $('offset').value = r.offset || 0; $('useTime').checked = r.useTime !== false; saveSettings();
-    msg('Pot naložena. Izberi še video: ' + r.videoName);
+    msg(tr('Pot naložena. Izberi še video: ', 'Route loaded. Now choose the video: ') + r.videoName);
     if (interactive) {
       try { const v = await pickFile('video'); setVideo(v.file, v.handle);
-        if (v.file.name !== r.videoName) msg('Pozor: izbran video (' + v.file.name + ') ni isti kot prej (' + r.videoName + ').', true); }
+        if (v.file.name !== r.videoName) msg(tr('Pozor: izbran video (', 'Note: the chosen video (') + v.file.name + tr(') ni isti kot prej (', ') is not the same as before (') + r.videoName + ').', true); }
       catch (e) { if (!cancelled(e)) throw e; }
     } else $('videoBtn').focus({ focusVisible: true });
     return true;
   } else return false;
   $('offset').value = r.offset || 0; $('useTime').checked = r.useTime !== false; saveSettings();
-  msg('Naloženo: ' + r.title);
+  msg(tr('Naloženo: ', 'Loaded: ') + r.title);
   return true;
 }
 $('savedList').onclick = async (e) => {
@@ -1765,8 +1803,8 @@ $('savedList').onclick = async (e) => {
   if (b.dataset.act === 'del') { await DB.del('routes', key); return renderSaved(); }
   try {
     const r = (await DB.getAll('routes')).find((x) => x.key === key); if (!r) return;
-    if (!(await loadSavedRoute(r, true))) throw new Error('shranjena pot je nepopolna');
-  } catch (err) { msg('Poti ni mogoče naložiti (datoteka premaknjena ali izbrisana?): ' + err.message, true); }
+    if (!(await loadSavedRoute(r, true))) throw new Error(tr('shranjena pot je nepopolna', 'the saved route is incomplete'));
+  } catch (err) { msg(tr('Poti ni mogoče naložiti (datoteka premaknjena ali izbrisana?): ', 'Cannot load the route (file moved or deleted?): ') + err.message, true); }
 };
 /** Ob zagonu samodejno naloži zadnjo pot (če se da brez vprašanja); sicer fokus na njen gumb Naloži. */
 async function autoLoadLast() {
@@ -1777,7 +1815,7 @@ async function autoLoadLast() {
     if (await loadSavedRoute(rs[0], false)) return;
     const btn = $('savedList').querySelector('button[data-act="load"]');
     if (btn && $('tvMode').checked) btn.focus({ focusVisible: true });
-  } catch (e) { console.warn('samodejno nalaganje ni uspelo', e); storeStatus('SAMODEJNO NALAGANJE NI USPELO: ' + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
+  } catch (e) { console.warn('samodejno nalaganje ni uspelo', e); storeStatus(tr('SAMODEJNO NALAGANJE NI USPELO: ', 'AUTO-LOAD FAILED: ') + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
 }
 
 // ============================================================ virtualni tekmeci
@@ -1791,14 +1829,14 @@ function parsePace(str) {
   return null;
 }
 const PACE_MIN = 120, PACE_MAX = 1200;
-const paceKmh = (sec) => (3600 / sec).toFixed(1).replace('.', ',');
+const paceKmh = (sec) => fx(3600 / sec, 1);
 function renderOpps() {
   setTimeout(refresh, 0);
-  $('oppTag').textContent = state.opps.length ? `${state.opps.length} na startu` : 'neobvezno · največ 6';
+  $('oppTag').textContent = state.opps.length ? tr(`${state.opps.length} na startu`, `${state.opps.length} on the start line`) : tr('neobvezno · največ 6', 'optional · max 6');
   $('oppTag').classList.toggle('req', state.opps.length > 0);
   $('oppList').innerHTML = state.opps.map((o, i) =>
-    `<div class="item"><span><span class="dot" style="background:${o.color}"></span><b>${esc(o.name)}</b> <span class="muted">${o.kind === 'pace' ? (o.wobble ? ic('dice') + ' ~' : '') + fmtPaceSec(o.paceSec) + ' /km · ' + paceKmh(o.paceSec) + ' km/h' : 'duh iz zgodovine'}</span></span>
-     <span>${o.kind === 'pace' ? `<button data-i="${i}" data-act="slower" title="počasneje (+5 s/km)">−</button> <button data-i="${i}" data-act="faster" title="hitreje (−5 s/km)">+</button> <button data-i="${i}" data-act="edit" title="nastavi tempo">✎</button> ` : ''}<button data-i="${i}" data-act="del" class="ibtn" title="Odstrani">${ic('x')}</button></span></div>`).join('') || '<div class="muted">Ni tekmecev.</div>';
+    `<div class="item"><span><span class="dot" style="background:${o.color}"></span><b>${esc(o.name)}</b> <span class="muted">${o.kind === 'pace' ? (o.wobble ? ic('dice') + ' ~' : '') + fmtPaceSec(o.paceSec) + ' /km · ' + paceKmh(o.paceSec) + ' km/h' : tr('duh iz zgodovine', 'ghost from history')}</span></span>
+     <span>${o.kind === 'pace' ? `<button data-i="${i}" data-act="slower" title="${tr('počasneje (+5 s/km)', 'slower (+5 s/km)')}">−</button> <button data-i="${i}" data-act="faster" title="${tr('hitreje (−5 s/km)', 'faster (−5 s/km)')}">+</button> <button data-i="${i}" data-act="edit" title="${tr('nastavi tempo', 'set pace')}">✎</button> ` : ''}<button data-i="${i}" data-act="del" class="ibtn" title="${tr('Odstrani', 'Remove')}">${ic('x')}</button></span></div>`).join('') || `<div class="muted">${tr('Ni tekmecev.', 'No opponents.')}</div>`;
   saveSettings();
 }
 $('oppList').onclick = (e) => {
@@ -1809,8 +1847,8 @@ $('oppList').onclick = (e) => {
   else if (b.dataset.act === 'faster') o.paceSec = Math.max(o.paceSec - 5, PACE_MIN);
   else if (b.dataset.act === 'edit') {
     const prev = $('oppPace').value; $('oppPace').value = fmtPaceSec(o.paceSec);
-    openEditor($('oppPace'), { title: `Tempo tekmeca ${o.name} (m:ss na km)`, done: (ok) => {
-      if (ok) { const p = parsePace($('oppPace').value); if (p && p >= PACE_MIN && p <= PACE_MAX) o.paceSec = p; else msg('Tempo ni veljaven (m:ss ali km/h).', true); }
+    openEditor($('oppPace'), { title: tr(`Tempo tekmeca ${o.name} (m:ss na km)`, `Pace for ${o.name} (m:ss per km)`), done: (ok) => {
+      if (ok) { const p = parsePace($('oppPace').value); if (p && p >= PACE_MIN && p <= PACE_MAX) o.paceSec = p; else msg(tr('Tempo ni veljaven (m:ss ali km/h).', 'Invalid pace (m:ss or km/h).'), true); }
       $('oppPace').value = prev; renderOpps();
       setTimeout(() => { const nb = $('oppList').querySelector(`button[data-i="${i}"][data-act="edit"]`); if (nb) nb.focus({ focusVisible: true }); }, 60);
     } });
@@ -1821,27 +1859,30 @@ $('oppList').onclick = (e) => {
 };
 $('oppAdd').onclick = () => {
   const pace = parsePace($('oppPace').value);
-  if (pace === null || pace < PACE_MIN || pace > PACE_MAX) return fieldErr($('oppPace'), 'Tempo vpiši kot m:ss na km (npr. 5:30) ali hitrost v km/h (npr. 11).');
-  if (state.opps.length >= 6) return msg('Največ 6 tekmecev.', true);
-  state.opps.push({ id: Math.random(), kind: 'pace', name: $('oppName').value.trim() || `Tekač ${state.opps.length + 1}`, paceSec: pace, color: nextColor() });
+  if (pace === null || pace < PACE_MIN || pace > PACE_MAX) return fieldErr($('oppPace'), tr('Tempo vpiši kot m:ss na km (npr. 5:30) ali hitrost v km/h (npr. 11).', 'Enter pace as m:ss per km (e.g. 5:30) or speed in km/h (e.g. 11).'));
+  if (state.opps.length >= 6) return msg(tr('Največ 6 tekmecev.', 'Maximum 6 opponents.'), true);
+  state.opps.push({ id: Math.random(), kind: 'pace', name: $('oppName').value.trim() || tr(`Tekač ${state.opps.length + 1}`, `Runner ${state.opps.length + 1}`), paceSec: pace, color: nextColor() });
   $('oppName').value = ''; renderOpps(); msg('');
 };
-const RND_NAMES = ['Ana', 'Maja', 'Nina', 'Eva', 'Sara', 'Tina', 'Petra', 'Urška', 'Katja', 'Mojca', 'Lara', 'Neža', 'Špela', 'Tjaša',
-                   'Luka', 'Jan', 'Žiga', 'Matej', 'Rok', 'Nejc', 'Tilen', 'Blaž', 'Gregor', 'Miha', 'Anže', 'Klemen', 'Jure', 'Aljaž'];
+const RND_NAMES = EN
+  ? ['Anna', 'Emma', 'Sophie', 'Lucy', 'Mia', 'Laura', 'Kate', 'Nina', 'Eva', 'Sara', 'Grace', 'Chloe', 'Olivia', 'Ella',
+     'Luke', 'Jack', 'Tom', 'Max', 'Leo', 'Sam', 'Ben', 'Mark', 'Alex', 'Daniel', 'Peter', 'Chris', 'Noah', 'Oscar']
+  : ['Ana', 'Maja', 'Nina', 'Eva', 'Sara', 'Tina', 'Petra', 'Urška', 'Katja', 'Mojca', 'Lara', 'Neža', 'Špela', 'Tjaša',
+     'Luka', 'Jan', 'Žiga', 'Matej', 'Rok', 'Nejc', 'Tilen', 'Blaž', 'Gregor', 'Miha', 'Anže', 'Klemen', 'Jure', 'Aljaž'];
 $('rndAdd').onclick = () => {
   const a = parsePace($('rndFrom').value), b = parsePace($('rndTo').value);
-  if (!a || !b || Math.min(a, b) < PACE_MIN || Math.max(a, b) > PACE_MAX) return fieldErr([$('rndFrom'), $('rndTo')], 'Razpon tempa vpiši kot m:ss na km (npr. 4:45 do 6:30) ali km/h.');
+  if (!a || !b || Math.min(a, b) < PACE_MIN || Math.max(a, b) > PACE_MAX) return fieldErr([$('rndFrom'), $('rndTo')], tr('Razpon tempa vpiši kot m:ss na km (npr. 4:45 do 6:30) ali km/h.', 'Enter the pace range as m:ss per km (e.g. 4:45 to 6:30) or km/h.'));
   const lo = Math.min(a, b), hi = Math.max(a, b), want = +$('rndCount').value || 1, free = 6 - state.opps.length;
-  if (free <= 0) return msg('Največ 6 tekmecev.', true);
+  if (free <= 0) return msg(tr('Največ 6 tekmecev.', 'Maximum 6 opponents.'), true);
   const n = Math.min(want, free);
   for (let k = 0; k < n; k++) {
     const used = new Set(state.opps.map((o) => o.name)), pool = RND_NAMES.filter((x) => !used.has(x));
-    const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : `Tekač ${state.opps.length + 1}`;
+    const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : tr(`Tekač ${state.opps.length + 1}`, `Runner ${state.opps.length + 1}`);
     state.opps.push({ id: Math.random(), kind: 'pace', name, paceSec: Math.round(lo + Math.random() * (hi - lo)),
                       wobble: 0.03 + Math.random() * 0.03, seed: Math.random() * 100, color: nextColor() });
   }
   renderOpps();
-  msg(n < want ? `Dodanih ${n} (največ 6 tekmecev).` : '');
+  msg(n < want ? tr(`Dodanih ${n} (največ 6 tekmecev).`, `Added ${n} (maximum 6 opponents).`) : '');
 };
 $('oppClear').onclick = () => { state.opps = []; renderOpps(); };
 const unpack = (a) => a.map(([t, d, v, hr, lat, lon, ele, kcal, w]) => ({ t, d, v, hr, lat, lon, ele, kcal, w: w || 0 }));
@@ -1850,14 +1891,14 @@ function ghostsForRoute() { return state.workouts.filter((w) => w.routeId === st
 function refreshGhostSelect() {
   const g = ghostsForRoute();
   $('ghostSel').innerHTML = g.length
-    ? g.map((w) => `<option value="${w.id}">${fmtDate(w.id)} · ${fmtDur(w.durationS)} · ${fx(w.distanceM / 1000, 2)} km${w.finished ? '' : ' (nedokončano)'}</option>`).join('')
-    : '<option value="">(ni prejšnjih vadb na tej poti)</option>';
+    ? g.map((w) => `<option value="${w.id}">${fmtDate(w.id)} · ${fmtDur(w.durationS)} · ${fx(w.distanceM / 1000, 2)} km${w.finished ? '' : tr(' (nedokončano)', ' (unfinished)')}</option>`).join('')
+    : `<option value="">${tr('(ni prejšnjih vadb na tej poti)', '(no previous workouts on this route)')}</option>`;
   $('ghostAdd').disabled = !g.length; $('ghostBest').disabled = !g.some((w) => w.finished);
 }
 function addGhost(w) {
-  if (state.opps.length >= 6) return msg('Največ 6 tekmecev.', true);
+  if (state.opps.length >= 6) return msg(tr('Največ 6 tekmecev.', 'Maximum 6 opponents.'), true);
   if (state.opps.some((o) => o.workoutId === w.id)) return;
-  state.opps.push({ id: Math.random(), kind: 'ghost', name: `Jaz ${fmtDate(w.id)}`, workoutId: w.id, samples: unpack(w.samples), color: nextColor() });
+  state.opps.push({ id: Math.random(), kind: 'ghost', name: `${tr('Jaz', 'Me')} ${fmtDate(w.id)}`, workoutId: w.id, samples: unpack(w.samples), color: nextColor() });
   renderOpps();
 }
 $('ghostAdd').onclick = () => { const w = state.workouts.find((x) => String(x.id) === $('ghostSel').value); if (w) addGhost(w); };
@@ -1871,14 +1912,14 @@ async function renderHistory() {
   try { state.workouts = (await DB.getAll('workouts')).sort((a, b) => b.id - a.id); } catch (_) { state.workouts = []; }
   const W = state.workouts;
   $('histBox').hidden = !W.length;
-  $('histTag').textContent = W.length ? `${W.length} vadb` : '';
+  $('histTag').textContent = W.length ? `${W.length} ${tr('vadb', W.length === 1 ? 'workout' : 'workouts')}` : '';
   $('histTotals').textContent = W.length
     ? `${W.length} vadb · ${fx(W.reduce((a, w) => a + w.distanceM, 0) / 1000, 1)} km · ${fmtDur(W.reduce((a, w) => a + w.durationS, 0))} skupaj`
     : '';
-  $('histList').innerHTML = `<table><tr><th>Datum</th><th>Pot</th><th>Razdalja</th><th>Čas</th><th>Tempo</th><th>Mesto</th><th></th></tr>` +
+  $('histList').innerHTML = `<table><tr><th>${tr('Datum', 'Date')}</th><th>${tr('Pot', 'Route')}</th><th>${tr('Razdalja', 'Distance')}</th><th>${tr('Čas', 'Time')}</th><th>${tr('Tempo', 'Pace')}</th><th>${tr('Mesto', 'Place')}</th><th></th></tr>` +
     W.slice(0, 50).map((w) => `<tr><td>${fmtDate(w.id)}</td><td>${esc(w.routeName)}</td><td>${fx(w.distanceM / 1000, 2)} km</td>
       <td>${fmtDur(w.durationS)}</td><td>${fmtPaceKmh(w.avgSpeedKmh)}</td><td>${w.place ? w.place + '/' + w.total : '—'}</td>
-      <td><button data-act="tcx" data-id="${w.id}">TCX</button> <button data-act="del" data-id="${w.id}" class="ibtn" title="Izbriši">${ic('trash')}</button></td></tr>`).join('') + '</table>';
+      <td><button data-act="tcx" data-id="${w.id}">TCX</button> <button data-act="del" data-id="${w.id}" class="ibtn" title="${tr('Izbriši', 'Delete')}">${ic('trash')}</button></td></tr>`).join('') + '</table>';
   refreshGhostSelect();
 }
 function download(name, blob) {
@@ -1890,7 +1931,7 @@ $('histList').onclick = async (e) => {
   const w = state.workouts.find((x) => String(x.id) === b.dataset.id); if (!w) return;
   if (b.dataset.act === 'tcx') download(`domyos-trail-${w.id}.tcx`, new Blob([toTcx(unpack(w.samples))], { type: 'application/vnd.garmin.tcx+xml' }));
   else if (b.dataset.armed) { await DB.del('workouts', w.id); await renderHistory(); }
-  else { b.dataset.armed = '1'; b.textContent = 'Potrdi?'; setTimeout(() => { delete b.dataset.armed; b.innerHTML = ic('trash'); }, 3000); }
+  else { b.dataset.armed = '1'; b.textContent = tr('Potrdi?', 'Confirm?'); setTimeout(() => { delete b.dataset.armed; b.innerHTML = ic('trash'); }, 3000); }
 };
 $('histExport').onclick = () => download('domyos-trail-zgodovina.json', new Blob([JSON.stringify(state.workouts)], { type: 'application/json' }));
 
@@ -1921,12 +1962,12 @@ async function rememberedDevice() {
 }
 function showDevice(dev) {
   state.device = dev;
-  $('connectBtn').textContent = 'Uporabi: ' + (dev.name || 'steza'); $('connectOther').hidden = false;
-  msg('Izbrana naprava: ' + (dev.name || dev.id)); refresh();
+  $('connectBtn').textContent = tr('Uporabi: ', 'Use: ') + (dev.name || tr('steza', 'treadmill')); $('connectOther').hidden = false;
+  msg(tr('Izbrana naprava: ', 'Selected device: ') + (dev.name || dev.id)); refresh();
 }
 async function chooseTreadmill(forceChooser) {
   try {
-    if (!navigator.bluetooth) throw new Error('Ta brskalnik ne podpira Web Bluetooth (uporabi Chrome ali Edge).');
+    if (!navigator.bluetooth) throw new Error(tr('Ta brskalnik ne podpira Web Bluetooth (uporabi Chrome ali Edge).', 'This browser does not support Web Bluetooth (use Chrome or Edge).'));
     if (!forceChooser) { const d = await rememberedDevice(); if (d) { showDevice(d); return; } }
     const opts = $('showAll').checked
       ? { acceptAllDevices: true, optionalServices: [UART_SERVICE] }
@@ -1936,9 +1977,11 @@ async function chooseTreadmill(forceChooser) {
     showDevice(dev);
   } catch (err) {
     if (err && err.name === 'NotFoundError') {                          // okno zaprto ali steze ni našlo
-      msg('Okno za izbiro naprave je bilo zaprto ali steze ni našlo. V oknu izberi napravo s puščicami in OK (Nazaj okno zapre). '
-        + 'Preveri, da je steza vklopljena in ni povezana z drugo aplikacijo (npr. Domyos). Če se še vedno ne prikaže, obkljukaj »Prikaži vse Bluetooth naprave« in poskusi znova.', true);
-    } else msg('Izbira naprave ni uspela: ' + err.message, true);
+      msg(tr('Okno za izbiro naprave je bilo zaprto ali steze ni našlo. V oknu izberi napravo s puščicami in OK (Nazaj okno zapre). '
+        + 'Preveri, da je steza vklopljena in ni povezana z drugo aplikacijo (npr. Domyos). Če se še vedno ne prikaže, obkljukaj »Prikaži vse Bluetooth naprave« in poskusi znova.',
+        'The device chooser was closed or the treadmill was not found. In the chooser pick the device with the arrows and OK (Back closes it). '
+        + 'Check that the treadmill is on and not connected to another app (e.g. Domyos). If it still does not appear, tick "Show all Bluetooth devices" and try again.'), true);
+    } else msg(tr('Izbira naprave ni uspela: ', 'Could not choose the device: ') + err.message, true);
   }
 }
 $('connectBtn').onclick = () => chooseTreadmill(false);
@@ -1951,21 +1994,21 @@ $('connectBtn').onclick = () => chooseTreadmill(false);
 $('connectOther').onclick = () => chooseTreadmill(true);
 $('hrBtn').onclick = async () => {
   try {
-    if (!navigator.bluetooth) throw new Error('Ta brskalnik ne podpira Web Bluetooth.');
+    if (!navigator.bluetooth) throw new Error(tr('Ta brskalnik ne podpira Web Bluetooth.', 'This browser does not support Web Bluetooth.'));
     const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
     if (state.hr.link) state.hr.link.dispose();
     const link = new HrLink(dev, {
       onHr: (v) => { state.hr.value = v; state.hr.at = performance.now(); },
-      onMessage: (m) => { $('hrInfo').textContent = `${dev.name || 'merilnik'}: ${m}`; },
+      onMessage: (m) => { $('hrInfo').textContent = `${dev.name || tr('merilnik', 'monitor')}: ${m}`; },
     });
     state.hr.link = link;
     await link.connect();
-  } catch (err) { $('hrInfo').textContent = 'Merilnik utripa: ' + err.message; }
+  } catch (err) { $('hrInfo').textContent = tr('Merilnik utripa: ', 'Heart rate monitor: ') + err.message; }
 };
 
 $('startBtn').onclick = async () => {
   $('startBtn').disabled = true;
-  try { await startRide(); } catch (err) { if (err && err.aborted) { try { await err.link.dispose(); } catch (_) {} if (state.link === err.link) state.link = null; state.linkEnd = Date.now(); return; } /* le zapri to povezavo; simulacija morda že teče */ msg('Zagon ni uspel: ' + err.message + ($('simulate').checked ? '' : ' (če se steza ne poveže, uporabi »Izberi drugo napravo«)'), true); await endRide(false); }
+  try { await startRide(); } catch (err) { if (err && err.aborted) { try { await err.link.dispose(); } catch (_) {} if (state.link === err.link) state.link = null; state.linkEnd = Date.now(); return; } /* le zapri to povezavo; simulacija morda že teče */ msg(tr('Zagon ni uspel: ', 'Could not start: ') + err.message + ($('simulate').checked ? '' : tr(' (če se steza ne poveže, uporabi »Izberi drugo napravo«)', ' (if the treadmill does not connect, use "Choose another device")')), true); await endRide(false); }
   refresh();
 };
 
@@ -1984,7 +2027,7 @@ $('fsBtn').onclick = toggleFullscreen;
 function nudge(delta) {
   if (!state.ctl) return;
   const s = state.ctl.sync; s.nudge += delta;
-  $('nudgeInfo').textContent = s.nudge ? `· popravek videa ${s.nudge > 0 ? '+' : ''}${s.nudge} s` : '';
+  $('nudgeInfo').textContent = s.nudge ? `· ${tr('popravek videa', 'video offset')} ${s.nudge > 0 ? '+' : ''}${s.nudge} s` : '';
 }
 /** Ročna hitrost: ±0,1 km/h; več pritiskov zapored se sešteva. Program do naslednjega odseka ne posega več. */
 function speedAdj(d) {
@@ -1995,19 +2038,19 @@ function speedAdj(d) {
   const v = Math.min(Math.max(Math.round((cur + d) * 10) / 10, 1), 25);
   state.manualV = v; state.manualAt = now;
   state.link.requestSpeed(v); if (state.ctl.setOverride) state.ctl.setOverride();
-  $('toast').textContent = `Hitrost ${fx(v)} km/h`; $('toast').className = 'hint'; state.toastUntil = now + 2500;
+  $('toast').textContent = `${tr('Hitrost', 'Speed')} ${fx(v)} km/h`; $('toast').className = 'hint'; state.toastUntil = now + 2500;
 }
 $('spdMinus').onclick = () => speedAdj(-0.1);
 $('spdPlus').onclick = () => speedAdj(0.1);
 
 // ============================================================ program (intervali) in cilj: nastavitve
 const PRESETS = [
-  { id: 'none', name: 'Brez programa', text: '' },
-  { id: 'int', name: 'Intervali 6 × (2 min hitro, 1 min počasi)', text: '5:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje' },
-  { id: 'fart', name: 'Fartlek 10 × (30 s hitro, 30 s počasi)', text: '5:00 8 Ogrevanje; 10x(0:30 13 Hitro; 0:30 8 Počasi); 5:00 7 Ohlajanje' },
-  { id: '400', name: '6 × 400 m z odmorom', text: '5:00 8 Ogrevanje; 6x(400m 13 Hitro; 1:30 6 Hoja); 5:00 7 Ohlajanje' },
-  { id: 'tempo', name: 'Tempo tek 20 min', text: '5:00 8 Ogrevanje; 20:00 11 Tempo; 5:00 7 Ohlajanje' },
-  { id: 'custom', name: 'Lasten program (spodaj)', text: null },
+  { id: 'none', name: tr('Brez programa', 'No program'), text: '' },
+  { id: 'int', name: tr('Intervali 6 × (2 min hitro, 1 min počasi)', 'Intervals 6 × (2 min fast, 1 min easy)'), text: tr('5:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje', '5:00 8 Warm-up; 6x(2:00 12 Fast; 1:00 8 Easy); 5:00 7 Cool-down') },
+  { id: 'fart', name: tr('Fartlek 10 × (30 s hitro, 30 s počasi)', 'Fartlek 10 × (30 s fast, 30 s easy)'), text: tr('5:00 8 Ogrevanje; 10x(0:30 13 Hitro; 0:30 8 Počasi); 5:00 7 Ohlajanje', '5:00 8 Warm-up; 10x(0:30 13 Fast; 0:30 8 Easy); 5:00 7 Cool-down') },
+  { id: '400', name: tr('6 × 400 m z odmorom', '6 × 400 m with recovery'), text: tr('5:00 8 Ogrevanje; 6x(400m 13 Hitro; 1:30 6 Hoja); 5:00 7 Ohlajanje', '5:00 8 Warm-up; 6x(400m 13 Fast; 1:30 6 Walk); 5:00 7 Cool-down') },
+  { id: 'tempo', name: tr('Tempo tek 20 min', 'Tempo run 20 min'), text: tr('5:00 8 Ogrevanje; 20:00 11 Tempo; 5:00 7 Ohlajanje', '5:00 8 Warm-up; 20:00 11 Tempo; 5:00 7 Cool-down') },
+  { id: 'custom', name: tr('Lasten program (spodaj)', 'Custom program (below)'), text: null },
 ];
 $('progSel').innerHTML = PRESETS.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
 function progSource() {                      // → { segments, … } | null (brez programa); vrže napako, če je neveljaven
@@ -2018,10 +2061,10 @@ function progSource() {                      // → { segments, … } | null (br
 }
 function updateProgTag() {
   const parts = [];
-  if ($('progSel').value !== 'none') { const pr = PRESETS.find((x) => x.id === $('progSel').value); parts.push(pr && pr.id !== 'custom' ? pr.name.split(' ')[0] + (pr.name.includes('×') ? ' ' + pr.name.split(' ')[1] + ' ×' : '') : 'lasten program'); }
+  if ($('progSel').value !== 'none') { const pr = PRESETS.find((x) => x.id === $('progSel').value); parts.push(pr && pr.id !== 'custom' ? pr.name.split(' ')[0] + (pr.name.includes('×') ? ' ' + pr.name.split(' ')[1] + ' ×' : '') : tr('lasten program', 'custom program')); }
   const k = $('goalKind').value, v = +$('goalValue').value;
-  if (k !== 'none' && v > 0) parts.push('cilj ' + (k === 'dist' ? numSl(v, 2) + ' km' : numSl(v, 0) + ' min'));
-  $('progTag').textContent = parts.length ? parts.join(' · ') : 'neobvezno';
+  if (k !== 'none' && v > 0) parts.push(tr('cilj ', 'goal ') + (k === 'dist' ? numSl(v, 2) + ' km' : numSl(v, 0) + ' min'));
+  $('progTag').textContent = parts.length ? parts.join(' · ') : tr('neobvezno', 'optional');
   $('progTag').classList.toggle('req', parts.length > 0);
   setTimeout(refresh, 0);
 }
@@ -2031,7 +2074,7 @@ function updateProgMsg() {
   if ($('progSel').value === 'none') { el.textContent = ''; return; }
   const r = parseProgram($('progText').value);
   el.style.color = r.error ? '#ff8a80' : ''; $('progText').classList.toggle('invalid', !!r.error);
-  el.textContent = r.error ? r.error : `${r.segments.length} odsekov` + (r.timeS ? ' · ' + mmss(r.timeS) : '') + (r.distM ? ' · ' + fx(r.distM / 1000, 2) + ' km' : '') + (r.mixed ? ' (čas + razdalja)' : '');
+  el.textContent = r.error ? r.error : `${r.segments.length} ${tr('odsekov', 'segments')}` + (r.timeS ? ' · ' + mmss(r.timeS) : '') + (r.distM ? ' · ' + fx(r.distM / 1000, 2) + ' km' : '') + (r.mixed ? tr(' (čas + razdalja)', ' (time + distance)') : '');
 }
 $('progSel').addEventListener('change', () => {
   const pr = PRESETS.find((x) => x.id === $('progSel').value);
@@ -2048,7 +2091,7 @@ function readGoal() {
 function updateGoalUi() { updateProgTag(); const k = $('goalKind').value; $('goalValue').disabled = k === 'none'; $('goalTimeWrap').hidden = k !== 'dist'; }
 $('goalKind').addEventListener('change', () => { updateGoalUi(); saveSettings(); });
 $('goalValue').addEventListener('change', updateProgTag);
-$('goalTime').addEventListener('change', () => { const v = $('goalTime').value.trim(); if (v && !parseGoalTime(v)) fieldErr($('goalTime'), 'Ciljni čas vpiši kot m:ss ali h:mm:ss (npr. 30:00).'); });
+$('goalTime').addEventListener('change', () => { const v = $('goalTime').value.trim(); if (v && !parseGoalTime(v)) fieldErr($('goalTime'), tr('Ciljni čas vpiši kot m:ss ali h:mm:ss (npr. 30:00).', 'Enter the target time as m:ss or h:mm:ss (e.g. 30:00).')); });
 
 // ============================================================ vožnja
 async function startRide() {
@@ -2065,7 +2108,7 @@ async function startRide() {
   video.src = state.videoUrl;
   await new Promise((res, rej) => {
     video.onloadedmetadata = res;
-    video.onerror = () => rej(new Error('video ni mogoče predvajati (poskusi mp4/H.264)'));
+    video.onerror = () => rej(new Error(tr('video ni mogoče predvajati (poskusi mp4/H.264)', 'the video cannot be played (try mp4/H.264)')));
   });
 
   const link = sim ? new SimLink({ onStatus, onMessage })
@@ -2073,12 +2116,12 @@ async function startRide() {
   state.link = link;
   if (!sim) {                                                         // po prejšnji vožnji naj se povezava najprej povsem zapre
     const seq = state.startSeq || 0, w = 2000 - (Date.now() - (state.linkEnd || 0)); if (w > 0) await sleep(w);
-    msg('Povezujem stezo …');
-    let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error('steza se ne odziva (vklopljena? povezana z drugo aplikacijo?)')), 20000); });
+    msg(tr('Povezujem stezo …', 'Connecting to the treadmill …'));
+    let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error(tr('steza se ne odziva (vklopljena? povezana z drugo aplikacijo?)', 'the treadmill does not respond (switched on? connected to another app?)'))), 20000); });
     try { await Promise.race([link.connect(), timeout]); }
     catch (e) { if (seq !== (state.startSeq || 0)) { e.aborted = true; e.link = link; } throw e; }        // napaka po izbiri simulacije ne sme ustaviti simulacije
     finally { clearTimeout(to); }
-    if (seq !== (state.startSeq || 0)) { const e = new Error('prekinjeno'); e.aborted = true; e.link = link; throw e; }   // medtem je bila izbrana simulacija
+    if (seq !== (state.startSeq || 0)) { const e = new Error(tr('prekinjeno', 'aborted')); e.aborted = true; e.link = link; throw e; }   // medtem je bila izbrana simulacija
     msg('');
   }
 
@@ -2093,7 +2136,7 @@ async function startRide() {
   const flat = Math.min(Math.max(+$('flatIncline').value || 0, 0), 3), kmVoice = $('voiceKm').checked;
   let kmDone = 0, elapsedAtKm = 0;
   const rel = {}, spoken = new Set(); state.toastUntil = 0; backArmed = 0; armBack();
-  if ($('tvMode').checked) { $('toast').textContent = '◀ ▶ hitrost ∓0,1 · OK = pavza · ▲ gumbi · Nazaj 2× = konec'; $('toast').className = 'hint'; state.toastUntil = performance.now() + 8000; }
+  if ($('tvMode').checked) { $('toast').textContent = tr('◀ ▶ hitrost ∓0,1 · OK = pavza · ▲ gumbi · Nazaj 2× = konec', '◀ ▶ speed ∓0.1 · OK = pause · ▲ buttons · Back 2× = finish'); $('toast').className = 'hint'; state.toastUntil = performance.now() + 8000; }
   const runners = state.opps.map((o) => (o.kind === 'pace' ? paceRunner(o.name, o.paceSec, route, { terrain: $('oppTerrain').checked, wobble: o.wobble || 0, seed: o.seed || 0 }) : ghostRunner(o.name, o.samples, route.length)));
   $('nudgeInfo').textContent = '';
   $('home').hidden = true; $('ride').hidden = false; state.ghostData = null; startGhosts();
@@ -2107,7 +2150,7 @@ async function startRide() {
   state.progRes = prog ? { total: progRes.segments.length, done: 0 } : null; state.goalLast = null;
   $('ride').classList.toggle('hasProg', !!prog); $('ride').classList.toggle('hasGoal', !!goal);
   $('prog').hidden = !(prog || goal); $('pauseBox').hidden = true;
-  if (goal && goal.kind === 'dist' && goal.value * 1000 > route.length + 1) { $('toast').textContent = 'Pot je krajša od cilja (' + fx(route.length / 1000, 2) + ' km)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 8000; }
+  if (goal && goal.kind === 'dist' && goal.value * 1000 > route.length + 1) { $('toast').textContent = tr('Pot je krajša od cilja (', 'The route is shorter than the goal (') + fx(route.length / 1000, 2) + ' km)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 8000; }
   const say = (t) => { if (voiceProg) speak(t); };
   const announceSeg = () => {
     const a = segmentAnnouncement(prog.seg, prog.next);
@@ -2128,23 +2171,23 @@ async function startRide() {
     if (v > 0) runT += dt;                                             // ura dirke teče le, ko steza teče (avto-premor)
     const raceT = runT;
     const pev = pauseDet.update(v, dt);
-    if (pev === 'pause') say('Premor'); else if (pev === 'resume') say('Nadaljujemo');
+    if (pev === 'pause') say(tr('Premor', 'Paused')); else if (pev === 'resume') say(tr('Nadaljujemo', 'Resuming'));
     {
       const pb = $('pauseBox'), show = !pauseDet.started || pauseDet.paused;
       pb.hidden = !show;
-      if (show) pb.innerHTML = pauseDet.started ? '❚❚ PREMOR<small>Čas, razdalja in tekmeci čakajo. Nadaljuj s tipko Start na konzoli.</small>' : 'Zaženi trak<small>tipka Start na konzoli</small>';
+      if (show) pb.innerHTML = pauseDet.started ? tr('❚❚ PREMOR<small>Čas, razdalja in tekmeci čakajo. Nadaljuj s tipko Start na konzoli.</small>', '❚❚ PAUSED<small>Time, distance and opponents are waiting. Resume with the Start key on the console.</small>') : tr('Zaženi trak<small>tipka Start na konzoli</small>', 'Start the belt<small>Start key on the console</small>');
     }
     const dDist = Math.max(sync.distanceM - prevDist, 0); prevDist = sync.distanceM;
     if (prog && !prog.done && v > 0) {                                 // program: odseki napredujejo, le ko steza teče
       if (!progStarted) { progStarted = true; announceSeg(); }
       else if (prog.step(dt, dDist)) { announceSeg(); if (prog.done) link.clearSpeed(); }
-      if (!prog.done && prog.seg.kind === 'time' && prog.next && prog.seg.amount > 40 && prog.remaining <= 10 && !cdSpoken) { cdSpoken = true; say('Še deset sekund. Nato ' + prog.next.name); }
+      if (!prog.done && prog.seg.kind === 'time' && prog.next && prog.seg.amount > 40 && prog.remaining <= 10 && !cdSpoken) { cdSpoken = true; say(tr('Še deset sekund. Nato ', 'Ten seconds. Then ') + prog.next.name); }
     }
     if (state.manualV != null && (Math.abs(v - state.manualV) < 0.05 || now - state.manualAt > 10000)) { state.manualV = null; if (!state.stopping) link.clearSpeed(); }
     if (state.stopping) {                                              // postopna ustavitev (gumb Pavza / OK)
       const rate = Math.min(Math.max(+$('stopRate').value || 1, 0.5), 5);
       if (v <= 1.05) {
-        state.stopping = false; link.clearSpeed(); link.stop(); $('toast').textContent = state.endAfterStop ? '■ Trak ustavljen' : '❚❚ Pavza · nadaljuj s tipko Start na konzoli'; $('toast').className = 'hint'; state.toastUntil = now + 4000;
+        state.stopping = false; link.clearSpeed(); link.stop(); $('toast').textContent = state.endAfterStop ? tr('■ Trak ustavljen', '■ Belt stopped') : tr('❚❚ Pavza · nadaljuj s tipko Start na konzoli', '❚❚ Paused · resume with the Start key on the console'); $('toast').className = 'hint'; state.toastUntil = now + 4000;
         if (state.endAfterStop) { state.endAfterStop = false; setTimeout(() => { if (state.ctl) $('exitBtn').click(); }, 800); }
       }
       else {                                                           // zadnji del še mehkeje: pod 3 km/h manjši koraki, na koncu 1 km/h, nato ustavi
@@ -2159,7 +2202,7 @@ async function startRide() {
         else if (!reached) link.requestSpeed(rampSpeed(v, target));          // še ne dosežena: vodimo proti cilju
         else if ((offT += dt) > 3) {                                          // dosežena, zdaj drugje 3 s: ročni poseg, ne borimo se
           override = true; link.clearSpeed();
-          $('toast').textContent = 'Ročni poseg: hitrost do naslednjega odseka ni samodejna'; $('toast').className = 'hint down'; state.toastUntil = now + 5000;
+          $('toast').textContent = tr('Ročni poseg: hitrost do naslednjega odseka ni samodejna', 'Manual override: speed is not automatic until the next segment'); $('toast').className = 'hint down'; state.toastUntil = now + 5000;
         }
       }
     }
@@ -2172,16 +2215,16 @@ async function startRide() {
     }
     if (sync.finished && myFinishT === null) {
       myFinishT = raceT;
-      let text = `Cilj! Čas ${fmtDur(raceT)}`;
+      let text = tr(`Cilj! Čas ${fmtDur(raceT)}`, `Finish! Time ${fmtDur(raceT)}`);
       if (runners.length) {
         const pl = placement(raceT, runners, route.length);
         state.race = { ...pl, time: raceT, names: runners.map((r) => r.name) };
-        text += ` · ${pl.place}. mesto od ${pl.total}`;
+        text += tr(` · ${pl.place}. mesto od ${pl.total}`, ` · place ${pl.place} of ${pl.total}`);
       }
       onMessage(text);
       if (!state.stopping && v > 1.05) {                       // cilj: postopna ustavitev in konec vadbe
         state.stopping = true; state.endAfterStop = true;
-        $('toast').textContent = text + ' · steza se postopoma ustavlja'; $('toast').className = 'hint up'; state.toastUntil = now + 10000;
+        $('toast').textContent = text + tr(' · steza se postopoma ustavlja', ' · the treadmill is slowing down'); $('toast').className = 'hint up'; state.toastUntil = now + 10000;
       } else if (v <= 1.05) setTimeout(() => { if (state.ctl) $('exitBtn').click(); }, 1500);
     }
 
@@ -2196,8 +2239,8 @@ async function startRide() {
         if (Math.abs(d.rate - lastRate) > 0.005 || d.seekTo !== null) { video.playbackRate = d.rate; lastRate = d.rate; }
       }
     } catch (_) {}
-    if (v > 0.5 && !d.pause && video.paused) { if (++stuckT > 16 && now > state.toastUntil) { $('toast').textContent = '▶ Video ne teče' + (state.playErr ? ' (' + state.playErr + ')' : '') + '. Pritisni puščico ali tapni zaslon.'; $('toast').className = 'hint down'; state.toastUntil = now + 3000; } } else stuckT = 0;
-    if (!sim && now - statusAt > 4000 && now > state.toastUntil) { $('toast').textContent = 'Ni podatkov s steze (povezava?) – video čaka'; $('toast').className = 'hint down'; state.toastUntil = now + 3000; }
+    if (v > 0.5 && !d.pause && video.paused) { if (++stuckT > 16 && now > state.toastUntil) { $('toast').textContent = tr('▶ Video ne teče', '▶ Video is not playing') + (state.playErr ? ' (' + state.playErr + ')' : '') + tr('. Pritisni puščico ali tapni zaslon.', '. Press an arrow key or tap the screen.'); $('toast').className = 'hint down'; state.toastUntil = now + 3000; } } else stuckT = 0;
+    if (!sim && now - statusAt > 4000 && now > state.toastUntil) { $('toast').textContent = tr('Ni podatkov s steze (povezava?) – video čaka', 'No data from the treadmill (connection?) – video is waiting'); $('toast').className = 'hint down'; state.toastUntil = now + 3000; }
     link.requestIncline(treadmillIncline(route.grade(sync.distanceM), flat));
     const kmNow = Math.floor(sync.distanceM / 1000);                    // glasovni klic ob vsakem polnem kilometru
     if (kmNow > kmDone) {
@@ -2212,20 +2255,20 @@ async function startRide() {
     if (hintsOn) {                                                     // namigi: teren, zavoji, tekmeci v bližini
       const th = terrainHints(events, sync.distanceM);
       $('hTerrain').textContent = th.terrain || ''; $('hTurn').textContent = th.turn || '';
-      $('hTerrain').className = 'hint ' + (th.terrain && th.terrain.includes('Spust') ? 'down' : 'up');
+      $('hTerrain').className = 'hint ' + (th.terrain && th.terrain.includes('▼') ? 'down' : 'up');
       const nr = nearbyRunner(others, sync.distanceM);
       $('hRun').textContent = nr ? runnerText(nr) : '';
       const say = (key, text) => { if (voiceOn && !spoken.has(key)) { spoken.add(key); speak(text); } };
       for (const e of events) {
         const ahead = e.d - sync.distanceM;
-        if (e.kind === 'turn' && ahead > 0 && ahead <= 50) say('t' + e.d, e.dir === 'left' ? 'Zavoj levo' : 'Zavoj desno');
-        else if (e.kind !== 'turn' && ahead > 0 && ahead <= 100) say('e' + e.d, (e.kind === 'climb' ? 'Hrib' : 'Spust') + ' čez ' + roundTo(ahead, 10) + ' metrov');
+        if (e.kind === 'turn' && ahead > 0 && ahead <= 50) say('t' + e.d, e.dir === 'left' ? tr('Zavoj levo', 'Left turn') : tr('Zavoj desno', 'Right turn'));
+        else if (e.kind !== 'turn' && ahead > 0 && ahead <= 100) say('e' + e.d, (e.kind === 'climb' ? tr('Hrib', 'Climb') : tr('Spust', 'Descent')) + tr(' čez ', ' in ') + roundTo(ahead, 10) + tr(' metrov', ' meters'));
       }
       for (const o of others) {                                        // prehitevanje
         const gap = o.dist - sync.distanceM, prev = rel[o.name];
         const cur = gap > 3 ? 'ahead' : gap < -3 ? 'behind' : prev;
         if (prev && cur && cur !== prev && sync.distanceM > 5) {
-          const t = cur === 'behind' ? `Prehitel si: ${o.name}` : `${o.name} te je prehitel`;
+          const t = cur === 'behind' ? tr(`Prehitel si: ${o.name}`, `You passed ${o.name}`) : tr(`${o.name} te je prehitel`, `${o.name} passed you`);
           $('toast').textContent = (cur === 'behind' ? '✓ ' : '') + t; $('toast').className = 'hint ' + (cur === 'behind' ? 'up' : 'down'); state.toastUntil = now + 6000;
           if (voiceOn) speak(t);
         }
@@ -2245,12 +2288,12 @@ async function startRide() {
       state.goalLast = { goal, gs, elapsed, dist: sync.distanceM };
       if (!goalHalf && gs.frac >= 0.5 && !gs.done) {
         goalHalf = true;
-        say(goal.kind === 'dist' ? 'Polovica poti.' + (gs.deltaS !== null ? (gs.deltaS >= 0 ? ' Pred načrtom ' : ' Za načrtom ') + spokenDuration(Math.abs(gs.deltaS)) + '.' : '')
-                                 : 'Polovica časa. Prepretečeno ' + numSl(sync.distanceM / 1000, 2) + ' kilometra.');
+        say(goal.kind === 'dist' ? tr('Polovica poti.', 'Halfway.') + (gs.deltaS !== null ? (gs.deltaS >= 0 ? tr(' Pred načrtom ', ' Ahead of plan by ') : tr(' Za načrtom ', ' Behind plan by ')) + spokenDuration(Math.abs(gs.deltaS)) + '.' : '')
+                                 : tr('Polovica časa. Pretečeno ', 'Halfway. Distance ') + numSl(sync.distanceM / 1000, 2) + tr(' kilometra.', ' kilometers.'));
       }
       if (gs.done && !goal.reached) {
         goal.reached = { t: elapsed, d: sync.distanceM };
-        const txt = goal.kind === 'dist' ? `Cilj dosežen! ${numSl(goal.value, 2)} kilometra v ${spokenDuration(elapsed)}.` : `Cilj dosežen! ${numSl(sync.distanceM / 1000, 2)} kilometra v ${numSl(goal.value, 0)} minutah.`;
+        const txt = goal.kind === 'dist' ? tr(`Cilj dosežen! ${numSl(goal.value, 2)} kilometra v ${spokenDuration(elapsed)}.`, `Goal reached! ${numSl(goal.value, 2)} kilometers in ${spokenDuration(elapsed)}.`) : tr(`Cilj dosežen! ${numSl(sync.distanceM / 1000, 2)} kilometra v ${numSl(goal.value, 0)} minutah.`, `Goal reached! ${numSl(sync.distanceM / 1000, 2)} kilometers in ${numSl(goal.value, 0)} minutes.`);
         $('toast').textContent = '✓ ' + txt; $('toast').className = 'hint up'; state.toastUntil = now + 8000; say(txt);
       }
     }
@@ -2258,11 +2301,11 @@ async function startRide() {
       const el = $('prog'), ps = el.querySelector('.ps'), pn = el.querySelector('.pn'), bar = el.querySelector('.bar'), pg = el.querySelector('.pg');
       ps.hidden = pn.hidden = bar.hidden = !prog; pg.hidden = !gs;
       if (prog) {
-        if (prog.done) { ps.textContent = '✓ Program končan'; pn.textContent = ''; bar.firstElementChild.style.width = '100%'; }
+        if (prog.done) { ps.textContent = tr('✓ Program končan', '✓ Program complete'); pn.textContent = ''; bar.firstElementChild.style.width = '100%'; }
         else {
           const sg = prog.seg, tgt = Math.min(sg.speedKmh, progMax);
           ps.textContent = `${sg.name} · ${numSl(tgt)} km/h`;
-          pn.textContent = (sg.kind === 'time' ? mmss(prog.remaining) : Math.round(prog.remaining) + ' m') + ' do konca odseka' + (prog.next ? ` · nato: ${prog.next.name} ${numSl(prog.next.speedKmh)} km/h` : ' · zadnji odsek') + (!progAuto && v > 0 ? ` · zdaj ${numSl(v)}` : '') + (override ? ' · ročno' : '');
+          pn.textContent = (sg.kind === 'time' ? mmss(prog.remaining) : Math.round(prog.remaining) + ' m') + tr(' do konca odseka', ' left in segment') + (prog.next ? ` · ${tr('nato', 'next')}: ${prog.next.name} ${numSl(prog.next.speedKmh)} km/h` : tr(' · zadnji odsek', ' · last segment')) + (!progAuto && v > 0 ? ` · ${tr('zdaj', 'now')} ${numSl(v)}` : '') + (override ? tr(' · ročno', ' · manual') : '');
           bar.firstElementChild.style.width = (prog.frac * 100).toFixed(1) + '%';
         }
       }
@@ -2287,7 +2330,7 @@ async function endRide(showSum = true) {
 $('exitBtn').onclick = async () => {
   if (state.ctl && state.link && (state.lastV || 0) > 1.05 && !state.stopping) {                  // najprej postopna ustavitev, nato konec vadbe
     state.stopping = true; state.endAfterStop = true;
-    $('toast').textContent = '■ Ustavljam postopoma, nato konec vadbe … (še en pritisk = takoj)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 6000;
+    $('toast').textContent = tr('■ Ustavljam postopoma, nato konec vadbe … (še en pritisk = takoj)', '■ Slowing down, then finishing the workout … (press again = now)'); $('toast').className = 'hint down'; state.toastUntil = performance.now() + 6000;
     return;
   }
   state.stopping = false; state.endAfterStop = false;
@@ -2301,7 +2344,7 @@ $('stopBtn').onclick = () => {
   const v = state.lastV || 0;
   if (!state.ctl || state.stopping || v <= 1.05) { state.stopping = false; state.endAfterStop = false; if (link.clearSpeed) link.clearSpeed(); link.stop(); return; }   // drugi pritisk ali že počasno: takoj
   state.stopping = true;
-  $('toast').textContent = '❚❚ Pavza: upočasnjujem … (še en pritisk = takoj)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 6000;
+  $('toast').textContent = tr('❚❚ Pavza: upočasnjujem … (še en pritisk = takoj)', '❚❚ Pause: slowing down … (press again = now)'); $('toast').className = 'hint down'; state.toastUntil = performance.now() + 6000;
 };
 document.addEventListener('keydown', (e) => {
   if (!state.ctl) return;
@@ -2318,15 +2361,15 @@ document.addEventListener('keydown', (e) => {
 // ============================================================ povzetek
 function progGoalSummary() {
   let h = '';
-  if (state.progRes) h += `<div>Program<b>${state.progRes.done} / ${state.progRes.total} odsekov</b></div>`;
+  if (state.progRes) h += `<div>${tr('Program', 'Program')}<b>${state.progRes.done} / ${state.progRes.total} ${tr('odsekov', 'segments')}</b></div>`;
   const g = state.goalLast;
   if (g) {
     const r = g.goal.reached, lbl = g.goal.kind === 'dist' ? numSl(g.goal.value, 2) + ' km' : numSl(g.goal.value, 0) + ' min';
     let val;
     if (r) { val = '✓ ' + (g.goal.kind === 'dist' ? mmss(r.t) : fx(r.d / 1000, 2) + ' km');
-             if (g.goal.kind === 'dist' && g.goal.timeS) val += ` (načrt ${mmss(g.goal.timeS)}, ${r.t <= g.goal.timeS ? 'v načrtu' : '+' + mmss(r.t - g.goal.timeS)})`; }
-    else val = Math.round(g.gs.frac * 100) + ' % opravljeno';
-    h += `<div>Cilj ${esc(lbl)}<b style="font-size:${r && val.length > 14 ? 16 : 24}px">${esc(val)}</b></div>`;
+             if (g.goal.kind === 'dist' && g.goal.timeS) val += ` (${tr('načrt', 'plan')} ${mmss(g.goal.timeS)}, ${r.t <= g.goal.timeS ? tr('v načrtu', 'on plan') : '+' + mmss(r.t - g.goal.timeS)})`; }
+    else val = Math.round(g.gs.frac * 100) + tr(' % opravljeno', ' % done');
+    h += `<div>${tr('Cilj', 'Goal')} ${esc(lbl)}<b style="font-size:${r && val.length > 14 ? 16 : 24}px">${esc(val)}</b></div>`;
   }
   return h;
 }
@@ -2337,20 +2380,20 @@ function showSummary(samples, race) {
   const paces = sm.splits.map((s) => s.timeS / s.distM * 1000), pMin = Math.min(...paces), pMax = Math.max(...paces);
   const rows = sm.splits.map((s, i) =>
     `<tr><td>${s.partial ? fx(s.distM / 1000, 2) + ' km' : s.km + '. km'}</td><td>${fmtDur(s.timeS)}</td><td>${fmtPaceKmh(s.distM / s.timeS * 3.6)} /km</td>` +
-    `<td style="width:40%"><div class="pbar" style="width:${(30 + 70 * (pMax > pMin ? (pMax - paces[i]) / (pMax - pMin) : 1)).toFixed(0)}%" title="hitreje = daljša črta"></div></td></tr>`).join('');
+    `<td style="width:40%"><div class="pbar" style="width:${(30 + 70 * (pMax > pMin ? (pMax - paces[i]) / (pMax - pMin) : 1)).toFixed(0)}%" title="${tr('hitreje = daljša črta', 'faster = longer bar')}"></div></td></tr>`).join('');
   const hasHr = samples.some((x) => x.hr > 0);
   const charts = `<div class="charts">` +
-    `<div class="chart"><h4>Hitrost <span>km/h</span></h4><canvas id="chSpeed"></canvas></div>` +
-    (hasHr ? `<div class="chart"><h4>Srčni utrip <span>bpm</span></h4><canvas id="chHr"></canvas></div>` : '') +
-    `<div class="chart"><h4>Višina <span>m</span></h4><canvas id="chEle"></canvas></div></div>`;
+    `<div class="chart"><h4>${tr('Hitrost', 'Speed')} <span>km/h</span></h4><canvas id="chSpeed"></canvas></div>` +
+    (hasHr ? `<div class="chart"><h4>${tr('Srčni utrip', 'Heart rate')} <span>bpm</span></h4><canvas id="chHr"></canvas></div>` : '') +
+    `<div class="chart"><h4>${tr('Višina', 'Elevation')} <span>m</span></h4><canvas id="chEle"></canvas></div></div>`;
   $('sumBody').innerHTML =
-    (race ? `<div class="place">${race.place}. mesto od ${race.total}</div>` : '') +
-    `<div class="grid2"><div>Čas<b>${fmtDur(sm.durationS)}</b></div><div>Razdalja<b>${fx(sm.distanceM / 1000, 2)} km</b></div>` +
-    `<div>Povprečni tempo<b>${fmtPaceKmh(sm.avgSpeedKmh)} /km</b></div><div>Povprečna hitrost<b>${fx(sm.avgSpeedKmh)} km/h</b></div>` +
-    `<div>Vzpon<b>${Math.round(sm.ascentM)} m</b></div><div>Utrip (povp. / najv.)<b>${sm.avgHr ? sm.avgHr + ' / ' + sm.maxHr : '—'}</b></div>` +
-    `<div>Moč (ocena, povp. / najv.)<b>${sm.avgW ? sm.avgW + ' / ' + sm.maxW + ' W' : '—'}</b></div>` + progGoalSummary() + `</div>` +
-    charts + (rows ? `<table class="splits"><tr><th>Odsek</th><th>Čas</th><th>Tempo</th><th></th></tr>${rows}</table>` : '') +
-    `<div class="muted" style="margin-top:8px">Vadba je shranjena v zgodovino.</div>`;
+    (race ? `<div class="place">${tr(`${race.place}. mesto od ${race.total}`, `Place ${race.place} of ${race.total}`)}</div>` : '') +
+    `<div class="grid2"><div>${tr('Čas', 'Time')}<b>${fmtDur(sm.durationS)}</b></div><div>${tr('Razdalja', 'Distance')}<b>${fx(sm.distanceM / 1000, 2)} km</b></div>` +
+    `<div>${tr('Povprečni tempo', 'Average pace')}<b>${fmtPaceKmh(sm.avgSpeedKmh)} /km</b></div><div>${tr('Povprečna hitrost', 'Average speed')}<b>${fx(sm.avgSpeedKmh)} km/h</b></div>` +
+    `<div>${tr('Vzpon', 'Ascent')}<b>${Math.round(sm.ascentM)} m</b></div><div>${tr('Utrip (povp. / najv.)', 'Heart rate (avg / max)')}<b>${sm.avgHr ? sm.avgHr + ' / ' + sm.maxHr : '—'}</b></div>` +
+    `<div>${tr('Moč (ocena, povp. / najv.)', 'Power (est., avg / max)')}<b>${sm.avgW ? sm.avgW + ' / ' + sm.maxW + ' W' : '—'}</b></div>` + progGoalSummary() + `</div>` +
+    charts + (rows ? `<table class="splits"><tr><th>${tr('Odsek', 'Split')}</th><th>${tr('Čas', 'Time')}</th><th>${tr('Tempo', 'Pace')}</th><th></th></tr>${rows}</table>` : '') +
+    `<div class="muted" style="margin-top:8px">${tr('Vadba je shranjena v zgodovino.', 'The workout is saved in the history.')}</div>`;
   if (state.tcxUrl) URL.revokeObjectURL(state.tcxUrl);
   state.tcxUrl = URL.createObjectURL(new Blob([toTcx(samples)], { type: 'application/vnd.garmin.tcx+xml' }));
   const a = $('tcxLink'); a.href = state.tcxUrl;
@@ -2410,7 +2453,7 @@ function lineChart(cv, xs, ys, { unit = '', dec = 1, minSpan = 0 } = {}) {
 $('sumClose').onclick = () => { $('summary').hidden = true; };
 
 // ============================================================ risanje
-const fmtDistM = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2).replace('.', ',')} km`);
+const fmtDistM = (m) => (m < 1000 ? `${Math.round(m)} m` : `${fx(m / 1000, 2)} km`);
 /** Preostali vzpon in spust do cilja (iz zglajenega profila). */
 function climbLeft(route, dist) {
   const prof = route._prof || (route._prof = route.profile(160)), n = prof.length;
@@ -2427,23 +2470,23 @@ function drawBoard(myDist, others, L, raceT, myV = 0) {
   const b = $('board');
   if (!others.length) { b.hidden = true; return; }
   b.hidden = false;
-  const rows = [{ name: 'Jaz', dist: myDist, color: '#ffab40', me: true, pace: myV > 0.5 ? 3600 / myV : 0 }, ...others].sort((a, c) => c.dist - a.dist);
-  b.innerHTML = `<div class="bt">Dirka · ${fmtDur(raceT)} · tempo min/km</div>` + rows.map((r, i) =>
+  const rows = [{ name: tr('Jaz', 'Me'), dist: myDist, color: '#ffab40', me: true, pace: myV > 0.5 ? 3600 / myV : 0 }, ...others].sort((a, c) => c.dist - a.dist);
+  b.innerHTML = `<div class="bt">${tr('Dirka', 'Race')} · ${fmtDur(raceT)} · ${tr('tempo min/km', 'pace min/km')}</div>` + rows.map((r, i) =>
     `<div class="brow${r.me ? ' me' : ''}"><span class="dot" style="background:${r.color}"></span>${i + 1}. ${esc(r.name)}` +
     `<span class="bp">${r.pace > 0 ? fmtPaceSec(r.pace) : '--:--'}</span>` +
-    `<span class="g">${r.me ? Math.round(r.dist) + ' m' : (r.dist >= L ? 'cilj' : fmtGap(r.dist - myDist))}</span></div>`).join('');
+    `<span class="g">${r.me ? Math.round(r.dist) + ' m' : (r.dist >= L ? tr('cilj', 'finish') : fmtGap(r.dist - myDist))}</span></div>`).join('');
 }
 
 function draw(st, sync, route, elapsed, hr, others, power, events) {
   const v = st ? st.speedKmh : 0;
   $('stats').innerHTML =
-    statHtml('HITROST', fx(v), 'km/h') + statHtml('TEMPO', fmtPaceKmh(v), 'min/km') +
-    statHtml('RAZDALJA', fx(sync.distanceM / 1000, 2), `km · cela pot ${fmtDistM(route.length)}`) +
-    (() => { const left = Math.max(route.length - sync.distanceM, 0), c = climbLeft(route, sync.distanceM), f = left < 1000 ? [String(Math.round(left)), 'm'] : [(left / 1000).toFixed(2).replace('.', ','), 'km'];
-             return statHtml('DO CILJA', f[0], `${f[1]} · ↑${Math.round(c.up)} m ↓${Math.round(c.down)} m`); })() +
-    statHtml('ČAS', fmtDur(elapsed)) +
-    statHtml('NAKLON STEZE', fx(st ? st.inclinePct : 0), `% (pot: ${fx(route.grade(sync.distanceM))} %)`) +
-    statHtml('UTRIP', hr > 0 ? hr : '--', 'bpm') + statHtml('MOČ', power > 0 ? Math.round(power) : '--', 'W (ocena)');
+    statHtml(tr('HITROST', 'SPEED'), fx(v), 'km/h') + statHtml(tr('TEMPO', 'PACE'), fmtPaceKmh(v), 'min/km') +
+    statHtml(tr('RAZDALJA', 'DISTANCE'), fx(sync.distanceM / 1000, 2), `km · ${tr('cela pot', 'route')} ${fmtDistM(route.length)}`) +
+    (() => { const left = Math.max(route.length - sync.distanceM, 0), c = climbLeft(route, sync.distanceM), f = left < 1000 ? [String(Math.round(left)), 'm'] : [fx(left / 1000, 2), 'km'];
+             return statHtml(tr('DO CILJA', 'TO GO'), f[0], `${f[1]} · ↑${Math.round(c.up)} m ↓${Math.round(c.down)} m`); })() +
+    statHtml(tr('ČAS', 'TIME'), fmtDur(elapsed)) +
+    statHtml(tr('NAKLON STEZE', 'INCLINE'), fx(st ? st.inclinePct : 0), `% (${tr('pot', 'route')}: ${fx(route.grade(sync.distanceM))} %)`) +
+    statHtml(tr('UTRIP', 'HEART RATE'), hr > 0 ? hr : '--', 'bpm') + statHtml(tr('MOČ', 'POWER'), power > 0 ? Math.round(power) : '--', tr('W (ocena)', 'W (est.)'));
   drawMap($('map'), route, sync.distanceM, others);
   drawProfile($('profile'), route, sync.distanceM, others, events);
 }
@@ -2466,8 +2509,8 @@ function updateMapNote() {
   const u = ($('tileUrl').value || '').trim(), bad = u && !/^https:\/\/[^\s]*\{z\}[^\s]*\{x\}[^\s]*\{y\}/.test(u);
   $('tileUrl').classList.toggle('invalid', !!bad);
   const el = $('mapNote');
-  if (bad) { el.textContent = 'Naslov mora začeti s https:// in vsebovati {z}, {x} in {y}.'; el.hidden = false; }
-  else if (!tileSource()) { el.textContent = `Aplikacija je odprta iz datoteke (${location.protocol}), zato OpenStreetMap ploščic ne dovoli in zemljevid kaže samo pot. Za ploščice jo odpri prek http://localhost ali vpiši lasten vir.`; el.hidden = false; }
+  if (bad) { el.textContent = tr('Naslov mora začeti s https:// in vsebovati {z}, {x} in {y}.', 'The address must start with https:// and contain {z}, {x} and {y}.'); el.hidden = false; }
+  else if (!tileSource()) { el.textContent = tr(`Aplikacija je odprta iz datoteke (${location.protocol}), zato OpenStreetMap ploščic ne dovoli in zemljevid kaže samo pot. Za ploščice jo odpri prek http://localhost ali vpiši lasten vir.`, `The app is opened from a file (${location.protocol}), so OpenStreetMap does not allow its tiles and the map shows only the route. For tiles, open it via http://localhost or enter your own source.`); el.hidden = false; }
   else el.hidden = true;
 }
 $('tileUrl').addEventListener('change', () => { updateMapNote(); saveSettings(); if (state.route) renderRouteCard(); });
@@ -2601,7 +2644,7 @@ function stopGhosts() {
 function speak(text) {
   try {
     if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/^[^\p{L}]+/u, '')); u.lang = 'sl-SI'; u.rate = 1.05;
+    const u = new SpeechSynthesisUtterance(text.replace(/^[^\p{L}]+/u, '')); u.lang = EN ? 'en-US' : 'sl-SI'; u.rate = 1.05;
     speechSynthesis.speak(u);
   } catch (_) {}
 }
@@ -2639,7 +2682,8 @@ function setRemote(on) { if (remoteMode !== on) { remoteMode = on; applyTv(); } 
 ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.isTrusted) setRemote(false); }, true));
 
 // ============================================================ urejevalnik polj (brez sistemske tipkovnice)
-const FIELD_TITLES = { oppName: 'Ime tekmeca', oppPace: 'Tempo tekmeca (m:ss na km)', goalTime: 'Ciljni čas (m:ss)', goalValue: 'Vrednost cilja', progMax: 'Največja hitrost programa (km/h)', progText: 'Program', rndFrom: 'Naključni tekmeci: tempo od (m:ss na km)', rndTo: 'Naključni tekmeci: tempo do (m:ss na km)' };
+const FIELD_TITLES = EN ? { oppName: 'Opponent name', oppPace: 'Opponent pace (m:ss per km)', goalTime: 'Target time (m:ss)', goalValue: 'Goal value', progMax: 'Max program speed (km/h)', progText: 'Program', rndFrom: 'Random opponents: pace from (m:ss per km)', rndTo: 'Random opponents: pace to (m:ss per km)' }
+  : { oppName: 'Ime tekmeca', oppPace: 'Tempo tekmeca (m:ss na km)', goalTime: 'Ciljni čas (m:ss)', goalValue: 'Vrednost cilja', progMax: 'Največja hitrost programa (km/h)', progText: 'Program', rndFrom: 'Naključni tekmeci: tempo od (m:ss na km)', rndTo: 'Naključni tekmeci: tempo do (m:ss na km)' };
 const ed = { el: null, kind: '', buf: '', fresh: false, hist: false, ignorePop: false };
 function fieldTitle(el) {
   if (FIELD_TITLES[el.id]) return FIELD_TITLES[el.id];
@@ -2655,7 +2699,7 @@ function openEditor(el, opts = {}) {
     ed.buf = el.value; ed.fresh = true;
     const step = +el.step || 1, dec = ed.kind === 'number' && step < 1;
     const sep = $('feSep'); sep.textContent = ed.kind === 'time' ? ':' : '.'; sep.disabled = !(dec || ed.kind === 'time'); sep.style.visibility = sep.disabled ? 'hidden' : 'visible';
-    const f = (x) => (x >= 0 ? '+' : '−') + String(+Math.abs(x).toFixed(3)).replace('.', ',');
+    const f = (x) => (x >= 0 ? '+' : '−') + (EN ? String(+Math.abs(x).toFixed(3)) : String(+Math.abs(x).toFixed(3)).replace('.', ','));
     if (ed.kind === 'number') { $('feM10').textContent = f(-10 * step); $('feM1').textContent = f(-step); $('feP1').textContent = f(step); $('feP10').textContent = f(10 * step); }
     else { $('feM10').textContent = '−10 s'; $('feM1').textContent = '−1 s'; $('feP1').textContent = '+1 s'; $('feP10').textContent = '+10 s'; }
     edRender();
@@ -2847,17 +2891,34 @@ window.addEventListener('popstate', () => {
   const now = Date.now();
   if (now - backArmed < 3000) { backArmed = 0; $('exitBtn').click(); return; }
   backArmed = now; armBack();
-  $('toast').textContent = 'Pritisni Nazaj še enkrat za konec vadbe'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 3000;
+  $('toast').textContent = tr('Pritisni Nazaj še enkrat za konec vadbe', 'Press Back again to finish the workout'); $('toast').className = 'hint down'; state.toastUntil = performance.now() + 3000;
 });
 
+$('langSel').value = EN ? 'en' : 'sl';
+$('langSel').addEventListener('change', () => {                                // jezik: shrani in znova naloži stran
+  try { localStorage.setItem('domyos-trail:lang', $('langSel').value); } catch (_) {}
+  saveSettings(); location.reload();
+});
+if (window.AndroidApp) {                                                        // aplikacija za Android TV: nalaganje nove različice strani
+  $('appBox').hidden = false; $('browserNote').hidden = true;
+  try { $('appVer').textContent = 'v' + AndroidApp.version(); } catch (_) {}
+  try {
+    const i = JSON.parse(AndroidApp.htmlInfo());
+    $('appHtmlInfo').textContent = i.custom ? tr(`Uporablja se naložena različica: ${i.name} (${fmtDate(i.time)})`, `Using the loaded version: ${i.name} (${fmtDate(i.time)})`)
+                                            : tr('Uporablja se vgrajena različica.', 'Using the built-in version.');
+    $('htmlReset').disabled = !i.custom;
+  } catch (_) {}
+  $('htmlLoad').onclick = () => { try { AndroidApp.pickHtml(EN ? 'en' : 'sl'); } catch (_) {} };
+  $('htmlReset').onclick = () => { try { AndroidApp.resetHtml(EN ? 'en' : 'sl'); } catch (_) {} };
+}
 loadSettings(); updateMapNote(); applyTv(); renderOpps(); renderHistory(); refresh();
 if ($('tvMode').checked) $('videoBtn').focus({ focusVisible: true });
 (async () => {                                                                         // ali si brskalnik sploh lahko kaj zapomni v tem načinu odpiranja?
   let ok = true;
   try { localStorage.setItem('domyos-trail:t', '1'); localStorage.removeItem('domyos-trail:t'); await DB.getAll('routes'); } catch (_) { ok = false; }
   if (location.origin === 'null' || location.protocol === 'content:') ok = false;
-  if (!ok) { $('storeWarn').hidden = false; $('storeWarn').textContent = `Brskalnik v tem načinu odpiranja (${location.protocol}) ne dovoli shranjevanja: poti, nastavitve in zgodovina se ne bodo zapomnile. Datoteko odpri neposredno v Chromu z naslovom file:///… ali prek strežnika.`; }
-  else { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {} storeStatus('shranjevanje deluje'); }
+  if (!ok) { $('storeWarn').hidden = false; $('storeWarn').textContent = tr(`Brskalnik v tem načinu odpiranja (${location.protocol}) ne dovoli shranjevanja: poti, nastavitve in zgodovina se ne bodo zapomnile. Datoteko odpri neposredno v Chromu z naslovom file:///… ali prek strežnika.`, `In this mode (${location.protocol}) the browser does not allow saving: routes, settings and history will not be remembered. Open the file directly in Chrome (file:///…) or via a server.`); }
+  else { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {} storeStatus(tr('shranjevanje deluje', 'storage works')); }
 })();
 renderSaved().then(autoLoadLast);
 rememberedDevice().then((d) => { if (d && !state.device) showDevice(d); });

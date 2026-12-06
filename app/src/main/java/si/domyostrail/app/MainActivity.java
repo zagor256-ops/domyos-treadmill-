@@ -25,10 +25,12 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -38,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.json.JSONObject;
 
 /**
  * Domyos Trail za Android TV: stran (domyos-trail.html) teče v vgrajenem brskalniku (WebView).
@@ -54,6 +57,8 @@ public class MainActivity extends Activity {
     TtsBridge tts;
     ValueCallback<Uri[]> fileCb;
     boolean fileVideo;
+    boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
+    boolean en = true;                                                    // jezik sporočil aplikacije
 
     @Override
     protected void onCreate(Bundle state) {
@@ -110,7 +115,8 @@ public class MainActivity extends Activity {
         });
 
         if (state != null) web.restoreState(state);
-        else web.loadUrl(ORIGIN + "/index.html" + (isTv() ? "?tv=1" : ""));
+        else web.loadUrl(ORIGIN + "/index.html");
+        dropOldHtml();
     }
 
     boolean isTv() {
@@ -124,7 +130,9 @@ public class MainActivity extends Activity {
         String path = u.getPath();
         if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
         try {
-            InputStream in = getAssets().open("www" + path);
+            File custom = customHtml();
+            InputStream in = path.equals("/index.html") && custom.exists()
+                    ? new java.io.FileInputStream(custom) : getAssets().open("www" + path);
             String mime = mimeOf(path);
             if (path.equals("/index.html")) {
                 String html = new String(readAll(in), StandardCharsets.UTF_8);
@@ -141,6 +149,76 @@ public class MainActivity extends Activity {
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
         }
+    }
+
+    // ------------------------------------------------------------------ naložena različica strani (HTML z USB ključka ali iz mape)
+    File customHtml() { return new File(getFilesDir(), "page.html"); }
+
+    int versionCode() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+    }
+
+    /** Ob novi različici aplikacije (APK) ima prednost vgrajena stran, ker je verjetno novejša. */
+    void dropOldHtml() {
+        android.content.SharedPreferences sp = getSharedPreferences("page", MODE_PRIVATE);
+        if (customHtml().exists() && sp.getInt("apk", 0) != versionCode()) {
+            customHtml().delete();
+            sp.edit().clear().apply();
+        }
+    }
+
+    String t(String sl, String enText) { return en ? enText : sl; }
+
+    void toast(String msg) { runOnUiThread(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show()); }
+
+    void pickHtml() {
+        if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
+        pickingHtml = true;
+        fileVideo = false;
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        if (i.resolveActivity(getPackageManager()) != null) {
+            try { startActivityForResult(Intent.createChooser(i, t("Izberi domyos-trail.html", "Choose domyos-trail.html")), REQ_FILE); return; }
+            catch (ActivityNotFoundException ignored) { }
+        }
+        browseFiles();
+    }
+
+    void loadHtmlFrom(Uri u) {
+        pickingHtml = false;
+        if (u == null) return;
+        try {
+            InputStream in = "file".equals(u.getScheme()) ? new java.io.FileInputStream(new File(u.getPath())) : getContentResolver().openInputStream(u);
+            byte[] b = readAll(in);
+            String html = new String(b, StandardCharsets.UTF_8);
+            String low = html.toLowerCase(Locale.ROOT);
+            if (b.length > 8 * 1024 * 1024 || !low.contains("<html") || !low.contains("domyoslink")) {
+                toast(t("To ni datoteka Domyos Trail (domyos-trail.html).", "This is not a Domyos Trail file (domyos-trail.html)."));
+                return;
+            }
+            FileOutputStream o = new FileOutputStream(customHtml());
+            o.write(b);
+            o.close();
+            String name = u.getLastPathSegment();
+            if (name != null && name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
+            getSharedPreferences("page", MODE_PRIVATE).edit()
+                    .putInt("apk", versionCode()).putString("name", name == null ? "domyos-trail.html" : name)
+                    .putLong("time", System.currentTimeMillis()).apply();
+            toast(t("Nova različica strani je naložena.", "The new page version is loaded."));
+            web.clearCache(false);
+            web.loadUrl(ORIGIN + "/index.html");
+        } catch (Exception e) {
+            toast(t("Datoteke ni mogoče prebrati: ", "Cannot read the file: ") + e.getMessage());
+        }
+    }
+
+    void resetHtml() {
+        customHtml().delete();
+        getSharedPreferences("page", MODE_PRIVATE).edit().clear().apply();
+        toast(t("Vrnjena je vgrajena različica strani.", "The built-in page version is restored."));
+        web.clearCache(false);
+        web.loadUrl(ORIGIN + "/index.html");
     }
 
     static String mimeOf(String p) {
@@ -168,6 +246,7 @@ public class MainActivity extends Activity {
         if (fileCb != null) fileCb.onReceiveValue(null);
         fileCb = cb;
         fileVideo = false;
+        pickingHtml = false;
         String[] acc = p.getAcceptTypes();
         if (acc != null) for (String a : acc) if (a != null && a.contains("video")) fileVideo = true;
 
@@ -176,7 +255,7 @@ public class MainActivity extends Activity {
         i.setType(fileVideo ? "video/*" : "*/*");
         if (i.resolveActivity(getPackageManager()) != null) {
             try {
-                startActivityForResult(Intent.createChooser(i, fileVideo ? "Izberi video" : "Izberi GPX"), REQ_FILE);
+                startActivityForResult(Intent.createChooser(i, fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")), REQ_FILE);
                 return true;
             } catch (ActivityNotFoundException ignored) { }
         }
@@ -187,7 +266,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_FILE || fileCb == null) return;
+        if (req != REQ_FILE) return;
+        if (pickingHtml) { loadHtmlFrom(res == RESULT_OK && data != null ? data.getData() : null); return; }
+        if (fileCb == null) return;
         Uri[] r = (res == RESULT_OK && data != null && data.getData() != null) ? new Uri[]{data.getData()} : null;
         fileCb.onReceiveValue(r);
         fileCb = null;
@@ -243,25 +324,28 @@ public class MainActivity extends Activity {
         }
         final List<File> roots = rootList;
         new AlertDialog.Builder(this)
-                .setTitle(dir == null ? (fileVideo ? "Izberi video" : "Izberi GPX") : dir.getAbsolutePath())
+                .setTitle(dir == null ? (pickingHtml ? t("Izberi domyos-trail.html", "Choose domyos-trail.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     File f = items.get(which);
                     if (f == null) showDir(null, roots);
                     else if (f.isDirectory()) showDir(f, roots);
+                    else if (pickingHtml) loadHtmlFrom(Uri.fromFile(f));
                     else if (fileCb != null) { fileCb.onReceiveValue(new Uri[]{Uri.fromFile(f)}); fileCb = null; }
                 })
-                .setNegativeButton("Prekliči", (d, w) -> cancelFile())
+                .setNegativeButton(t("Prekliči", "Cancel"), (d, w) -> cancelFile())
                 .setOnCancelListener(d -> cancelFile())
                 .show();
     }
 
     boolean wanted(String name) {
         String n = name.toLowerCase(Locale.ROOT);
+        if (pickingHtml) return n.endsWith(".html") || n.endsWith(".htm");
         if (fileVideo) return n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov") || n.endsWith(".webm") || n.endsWith(".mkv");
         return n.endsWith(".gpx") || n.endsWith(".xml");
     }
 
     void cancelFile() {
+        pickingHtml = false;
         if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
     }
 
@@ -327,6 +411,24 @@ public class MainActivity extends Activity {
     class AppBridge {
         @JavascriptInterface
         public void exit() { runOnUiThread(MainActivity.this::finish); }
+
+        @JavascriptInterface
+        public void pickHtml(String lang) { en = !"sl".equals(lang); runOnUiThread(MainActivity.this::pickHtml); }
+
+        @JavascriptInterface
+        public void resetHtml(String lang) { en = !"sl".equals(lang); runOnUiThread(MainActivity.this::resetHtml); }
+
+        @JavascriptInterface
+        public String htmlInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                android.content.SharedPreferences sp = getSharedPreferences("page", MODE_PRIVATE);
+                boolean custom = customHtml().exists();
+                o.put("custom", custom);
+                if (custom) { o.put("name", sp.getString("name", "domyos-trail.html")); o.put("time", sp.getLong("time", 0)); }
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
 
         @JavascriptInterface
         public String version() {

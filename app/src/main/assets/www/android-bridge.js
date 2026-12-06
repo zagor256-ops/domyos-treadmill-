@@ -111,10 +111,10 @@
 
   // ---------- govor
   if (window.AndroidTts) {
-    var Utt = function (t) { this.text = String(t == null ? '' : t); this.lang = 'sl-SI'; this.rate = 1; this.pitch = 1; this.volume = 1; };
+    var Utt = function (t) { this.text = String(t == null ? '' : t); this.lang = 'en-US'; this.rate = 1; this.pitch = 1; this.volume = 1; };
     var synth = {
       speaking: false, pending: false, paused: false,
-      speak: function (u) { try { AndroidTts.speak(String(u.text || ''), String(u.lang || 'sl-SI'), +u.rate || 1); } catch (_) {} },
+      speak: function (u) { try { AndroidTts.speak(String(u.text || ''), String(u.lang || 'en-US'), +u.rate || 1); } catch (_) {} },
       cancel: function () { try { AndroidTts.cancel(); } catch (_) {} },
       pause: function () {}, resume: function () {}, getVoices: function () { return []; },
       addEventListener: function () {}, removeEventListener: function () {},

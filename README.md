@@ -47,10 +47,13 @@ Druga možnost: na računalniku odpri **Releases → latest → domyos-trail.apk
 
 ## Posodobitve
 
-Ko spremeniš `domyos-trail.html`, ga na GitHubu zamenjaš (**Add file → Upload files**, ista datoteka) in potrdiš. Gradnja steče sama. Novo različico namestiš čez staro po istem postopku; nastavitve, poti in zgodovina ostanejo.
+**Samo stran (HTML), brez nove namestitve:** novi `domyos-trail.html` kopiraj na USB ključek ali v mapo na TV. V aplikaciji na dnu nastavitev v razdelku **Aplikacija za Android** klikni **Naloži novo različico strani (HTML)** in izberi datoteko. Stran se takoj znova naloži; nastavitve, poti in zgodovina ostanejo. Z gumbom **Vrni vgrajeno različico** se vrneš na stran, ki je v APK-ju.
+
+**Cela aplikacija (APK):** ko spremeniš `domyos-trail.html` ali Androidov del, ga na GitHubu zamenjaš (**Add file → Upload files**) in potrdiš. Gradnja steče sama. Novo različico namestiš čez staro po istem postopku; podatki ostanejo. Ob novi različici APK ima prednost vgrajena stran (prej naložena se pozabi, ker je vgrajena verjetno novejša).
 
 ## Dobro je vedeti
 
+- Jezik (angleščina ali slovenščina) izbereš zgoraj desno v nastavitvah; privzeta je angleščina, privzet je temni način.
 - Aplikacija ima svoje shranjevanje, ločeno od brskalnika. Zgodovina iz brskalnika na TV se ne prenese sama.
 - Zemljevid deluje s ploščicami OpenStreetMap (potrebna je internetna povezava).
 - Slovenski glas je odvisen od govornega mehanizma na TV; če slovenščine nima, govori v privzetem jeziku.
