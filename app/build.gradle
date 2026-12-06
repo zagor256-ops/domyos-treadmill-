@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Številka gradnje z GitHuba: vsaka nova različica ima višjo številko, zato se namesti čez staro (podatki ostanejo).
+def buildNo = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+android {
+    namespace 'si.domyostrail.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'si.domyostrail.app'
+        minSdk 23
+        targetSdk 34
+        versionCode buildNo
+        versionName "1.0.${buildNo}"
+    }
+
+    // Vedno isti ključ: posodobitve se namestijo čez prejšnjo različico, brez brisanja zgodovine in nastavitev.
+    signingConfigs {
+        fixed {
+            storeFile file('domyos-trail.jks')
+            storePassword 'domyostrail'
+            keyAlias 'domyostrail'
+            keyPassword 'domyostrail'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

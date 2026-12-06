@@ -1,0 +1,337 @@
+package si.domyostrail.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Domyos Trail za Android TV: stran (domyos-trail.html) teče v vgrajenem brskalniku (WebView).
+ * Stran se naloži z varnega naslova https://appassets.androidplatform.net/, zato delujejo shranjevanje
+ * in ploščice OpenStreetMap. Bluetooth (WebView ga nima) in govor priskrbi aplikacija sama.
+ */
+public class MainActivity extends Activity {
+    static final String HOST = "appassets.androidplatform.net";
+    static final String ORIGIN = "https://" + HOST;
+    static final int REQ_FILE = 11, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
+
+    WebView web;
+    BleBridge ble;
+    TtsBridge tts;
+    ValueCallback<Uri[]> fileCb;
+    boolean fileVideo;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // zaslon med tekom ne ugasne
+        hideSystemUi();
+
+        WebView.setWebContentsDebuggingEnabled(true);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+
+        ble = new BleBridge(this, web);
+        tts = new TtsBridge(this);
+        web.addJavascriptInterface(ble, "AndroidBle");
+        web.addJavascriptInterface(tts, "AndroidTts");
+        web.addJavascriptInterface(new AppBridge(), "AndroidApp");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                return serve(req.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                return chooseFile(cb, p);
+            }
+
+            @Override
+            public Bitmap getDefaultVideoPoster() {                       // brez sivega znaka »predvajaj« pred začetkom videa
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+        });
+
+        if (state != null) web.restoreState(state);
+        else web.loadUrl(ORIGIN + "/index.html" + (isTv() ? "?tv=1" : ""));
+    }
+
+    boolean isTv() {
+        UiModeManager m = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+        return m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
+    /** Datoteke strani iz assets/www; v index.html vstavimo most za Bluetooth in govor. */
+    WebResourceResponse serve(Uri u) {
+        if (!HOST.equals(u.getHost())) return null;                      // vse ostalo (npr. ploščice zemljevida) gre na splet
+        String path = u.getPath();
+        if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
+        try {
+            InputStream in = getAssets().open("www" + path);
+            String mime = mimeOf(path);
+            if (path.equals("/index.html")) {
+                String html = new String(readAll(in), StandardCharsets.UTF_8);
+                int i = html.toLowerCase(Locale.ROOT).indexOf("<head>");
+                String tag = "<script src=\"/android-bridge.js\"></script>";
+                html = i >= 0 ? html.substring(0, i + 6) + tag + html.substring(i + 6) : tag + html;
+                in = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
+            }
+            WebResourceResponse r = new WebResourceResponse(mime, "utf-8", in);
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-cache");
+            r.setResponseHeaders(h);
+            return r;
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    static String mimeOf(String p) {
+        p = p.toLowerCase(Locale.ROOT);
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "text/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
+    }
+
+    static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] b = new byte[16384];
+        int n;
+        while ((n = in.read(b)) > 0) o.write(b, 0, n);
+        in.close();
+        return o.toByteArray();
+    }
+
+    // ------------------------------------------------------------------ izbira datotek
+    boolean chooseFile(ValueCallback<Uri[]> cb, WebChromeClient.FileChooserParams p) {
+        if (fileCb != null) fileCb.onReceiveValue(null);
+        fileCb = cb;
+        fileVideo = false;
+        String[] acc = p.getAcceptTypes();
+        if (acc != null) for (String a : acc) if (a != null && a.contains("video")) fileVideo = true;
+
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(fileVideo ? "video/*" : "*/*");
+        if (i.resolveActivity(getPackageManager()) != null) {
+            try {
+                startActivityForResult(Intent.createChooser(i, fileVideo ? "Izberi video" : "Izberi GPX"), REQ_FILE);
+                return true;
+            } catch (ActivityNotFoundException ignored) { }
+        }
+        browseFiles();                                                       // na TV pogosto ni sistemskega izbirnika
+        return true;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FILE || fileCb == null) return;
+        Uri[] r = (res == RESULT_OK && data != null && data.getData() != null) ? new Uri[]{data.getData()} : null;
+        fileCb.onReceiveValue(r);
+        fileCb = null;
+    }
+
+    String[] filePerms() {
+        if (Build.VERSION.SDK_INT >= 33) return new String[]{"android.permission.READ_MEDIA_VIDEO"};
+        return new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
+    }
+
+    boolean granted(String[] perms) {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        for (String x : perms) if (checkSelfPermission(x) != PackageManager.PERMISSION_GRANTED) return false;
+        return true;
+    }
+
+    /** Preprost izbirnik datotek (mape na napravi in USB ključkih). */
+    void browseFiles() {
+        if (!granted(filePerms()) && Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(filePerms(), REQ_PERM_FILES);
+            return;
+        }
+        List<File> roots = new ArrayList<>();
+        File ext = Environment.getExternalStorageDirectory();
+        if (ext != null) roots.add(ext);
+        File storage = new File("/storage");
+        File[] vols = storage.listFiles();
+        if (vols != null) for (File v : vols) {
+            String n = v.getName();
+            if (!n.equals("self") && !n.equals("emulated") && v.canRead()) roots.add(v);
+        }
+        showDir(null, roots);
+    }
+
+    void showDir(final File dir, List<File> rootList) {
+        final List<File> items = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        if (dir == null) {
+            for (File r : rootList) { items.add(r); labels.add("📁 " + r.getAbsolutePath()); }
+        } else {
+            File parent = dir.getParentFile();
+            items.add(parent != null && parent.canRead() ? parent : null);
+            labels.add("⬆ ..");
+            File[] fs = dir.listFiles();
+            if (fs != null) {
+                Arrays.sort(fs, (a, b) -> a.isDirectory() != b.isDirectory() ? (a.isDirectory() ? -1 : 1) : a.getName().compareToIgnoreCase(b.getName()));
+                for (File f : fs) {
+                    if (f.getName().startsWith(".")) continue;
+                    if (f.isDirectory()) { items.add(f); labels.add("📁 " + f.getName()); }
+                    else if (wanted(f.getName())) { items.add(f); labels.add(f.getName()); }
+                }
+            }
+        }
+        final List<File> roots = rootList;
+        new AlertDialog.Builder(this)
+                .setTitle(dir == null ? (fileVideo ? "Izberi video" : "Izberi GPX") : dir.getAbsolutePath())
+                .setItems(labels.toArray(new String[0]), (d, which) -> {
+                    File f = items.get(which);
+                    if (f == null) showDir(null, roots);
+                    else if (f.isDirectory()) showDir(f, roots);
+                    else if (fileCb != null) { fileCb.onReceiveValue(new Uri[]{Uri.fromFile(f)}); fileCb = null; }
+                })
+                .setNegativeButton("Prekliči", (d, w) -> cancelFile())
+                .setOnCancelListener(d -> cancelFile())
+                .show();
+    }
+
+    boolean wanted(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        if (fileVideo) return n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov") || n.endsWith(".webm") || n.endsWith(".mkv");
+        return n.endsWith(".gpx") || n.endsWith(".xml");
+    }
+
+    void cancelFile() {
+        if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        boolean ok = res.length > 0;
+        for (int r : res) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
+        if (req == REQ_PERM_BLE) ble.onPermissionResult(ok);
+        else if (req == REQ_PERM_FILES) {
+            if (ok) browseFiles();
+            else cancelFile();
+        }
+    }
+
+    // ------------------------------------------------------------------ zaslon, tipka Nazaj
+    void hideSystemUi() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    /** Nazaj: stran ima svojo logiko (zgodovina brskalnika); šele ko je ni več, se aplikacija zapre. */
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (web != null) web.saveState(out);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+        hideSystemUi();
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (ble != null) ble.shutdown();
+        if (tts != null) tts.shutdown();
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+
+    class AppBridge {
+        @JavascriptInterface
+        public void exit() { runOnUiThread(MainActivity.this::finish); }
+
+        @JavascriptInterface
+        public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+            catch (Exception e) { return ""; }
+        }
+    }
+}

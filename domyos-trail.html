@@ -1,0 +1,2872 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domyos Trail</title>
+<!--
+  Domyos Trail (spletna različica) - video + GPX na tekaški stezi Domyos T540C.
+  Ena datoteka, brez namestitve. Deluje v Chromu/Edgeu (Web Bluetooth), ne v Safariju.
+  Protokol je povzet po qdomyos-zwift (GPL-3.0), zato je tudi ta datoteka GPL-3.0.
+-->
+<style>
+  :root { color-scheme: dark; --acc: #ffab40; --acc-t: #ffab40; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #111; color: #eee; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; }
+  #home { max-width: 720px; margin: 0 auto; padding: 24px; }
+  label.file { display: block; margin: 8px 0; }
+  input[type=file] { display: block; margin-top: 4px; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #555; background: #2a2a2a; color: #eee; cursor: pointer; }
+  button.primary { background: var(--acc); color: #000; border-color: var(--acc); font-weight: 600; }
+  button.danger { background: #c62828; border-color: #c62828; font-weight: 700; }
+  button:disabled { opacity: .4; cursor: default; }
+  .muted { color: #999; font-size: 14px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  #msg { margin-top: 12px; min-height: 1.4em; }
+  #msg.err { color: #ff8a80; }
+  #ride { position: fixed; inset: 0; background: #000; }
+  #ghosts { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #map { position: absolute; top: 16px; right: 16px; width: 280px; height: 224px; background: #0008; border-radius: 12px; }
+  #bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 24px 16px;
+            background: linear-gradient(to top, #000d, #0000); }
+  #profile { width: 100%; height: 56px; display: block; }
+  #stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 28px; margin: 12px 0; }
+  .stat { text-align: center; }
+  .stat .l { color: #aaa; font-size: 13px; }
+  .stat .v { font-size: 34px; font-weight: 600; }
+  .stat .u { color: #aaa; font-size: 13px; }
+  #buttons { display: flex; justify-content: center; gap: 16px; }
+  #status { position: absolute; top: 16px; left: 16px; color: #ddd; font-size: 14px; background: #0008; padding: 4px 10px; border-radius: 8px; }
+  #summary { position: fixed; inset: 0; z-index: 10; background: #000d; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+  #summary .card { background: #1c1c1c; border: 1px solid #444; border-radius: 14px; padding: 24px; width: min(560px, 100%); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .grid2 div { color: #aaa; font-size: 13px; } .grid2 b { display: block; color: #fff; font-size: 24px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #333; } th { color: #aaa; font-weight: 500; }
+  a.btn { display: inline-block; text-decoration: none; padding: 8px 16px; border-radius: 8px; border: 1px solid #555; color: #eee; }
+  a.btn.primary { background: var(--acc); color: #000; border-color: var(--acc); font-weight: 600; }
+  #buttons { flex-wrap: wrap; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #2c2c2c; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+  select, input[type=text], input:not([type]), input[type=number] { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #555; background: #222; color: #eee; }
+  #hints { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; max-width: 56%; }
+  .hint { background: #000b; color: #fff; border-radius: 12px; padding: 6px 16px; font-size: 22px; text-align: center; }
+  .hint:empty { display: none; } .hint.up { border-left: 6px solid #e53935; } .hint.down { border-left: 6px solid #43a047; }
+  #toast { font-size: 30px; padding: 10px 22px; }
+  #board { position: absolute; top: 56px; left: 16px; min-width: 210px; background: #000a; border-radius: 12px; padding: 8px 12px; font-size: 15px; }
+  #board .bt { color: #aaa; font-size: 12px; margin-bottom: 4px; }
+  #board .brow { display: flex; align-items: center; padding: 2px 0; } #board .brow.me { font-weight: 700; color: var(--acc); }
+  #board .bp { margin-left: 12px; color: #ddd; font-variant-numeric: tabular-nums; } #board .brow.me .bp { color: var(--acc); }
+  #board .g { margin-left: auto; padding-left: 14px; font-variant-numeric: tabular-nums; }
+  .place { font-size: 30px; font-weight: 700; color: var(--acc); margin-bottom: 10px; }
+  :focus-visible { outline: 4px solid var(--acc); outline-offset: 3px; border-radius: 6px; }
+  label:focus-within { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
+  html.tv #home { zoom: 1.4; }
+  html.tv #buttons, html.tv .hint, html.tv #board { zoom: 1.3; }
+  html.tv #status { zoom: 1.2; }
+  html.tv button { padding: 12px 22px; }
+  html.tv .item button { padding: 8px 16px; }
+  html.tv body { cursor: none; }
+  #prog { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); min-width: 340px; max-width: 46%; background: #000b; border-radius: 14px; padding: 8px 18px 10px; text-align: center; pointer-events: none; }
+  #prog .ps { font-size: 26px; font-weight: 700; color: var(--acc); } #prog .pn { font-size: 15px; color: #ccc; }
+  #prog .bar { height: 6px; background: #444; border-radius: 3px; margin: 6px 0 2px; overflow: hidden; } #prog .bar i { display: block; height: 100%; background: var(--acc); }
+  #prog .pg { font-size: 18px; margin-top: 6px; } #prog .pg.ok { color: #81c784; } #prog .pg.bad { color: #ef9a9a; }
+  #pauseBox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0007; pointer-events: none; font-size: 54px; font-weight: 700; text-align: center; }
+  #pauseBox small { font-size: 22px; font-weight: 400; color: #ccc; margin-top: 8px; }
+  html.tv #prog { zoom: 1.3; } html.tv #pauseBox { zoom: 1.3; }
+  textarea { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid #555; background: #222; color: #eee; width: 100%; }
+  :root { --hud-stats: 1; --hud-map: 1; --hud-hints: 1; --hud-board: 1; --hud-prof: 1; }
+  #stats { zoom: var(--hud-stats); } html.tv #stats { zoom: calc(1.3 * var(--hud-stats)); }
+  #map { transform: scale(var(--hud-map)); transform-origin: top right; } #ride.noMap #map { display: none; }
+  #board { transform: scale(var(--hud-board)); transform-origin: top left; }
+  #hints { transform: translateX(-50%) scale(var(--hud-hints)); transform-origin: top center; top: calc(56px * var(--hud-hints)); }
+  #prog { transform: translateX(-50%) scale(var(--hud-hints)); transform-origin: top center; }
+  #ride.hasProg #hints { top: calc(170px * var(--hud-hints)); } #ride.hasGoal:not(.hasProg) #hints { top: calc(84px * var(--hud-hints)); }
+  html.tv #ride.hasProg #hints { top: calc(215px * var(--hud-hints)); } html.tv #ride.hasGoal:not(.hasProg) #hints { top: calc(110px * var(--hud-hints)); }
+  #profile { height: calc(56px * var(--hud-prof)); }
+  #hudBox .hrow { display: flex; align-items: center; gap: 12px; margin: 8px 0; } #hudBox label { flex: 0 0 280px; } #hudBox input { flex: 1; } #hudBox span { width: 56px; text-align: right; color: #aaa; }
+  #exitAsk { position: fixed; inset: 0; z-index: 30; background: #000d; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #exitAsk .card { background: #1c1c1c; border: 1px solid #444; border-radius: 14px; padding: 24px; width: min(420px, 100%); text-align: center; }
+  html.tv #exitAsk .card { zoom: 1.4; }
+  #fieldEd { position: fixed; inset: 0; z-index: 20; background: #000d; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+  #fieldEd .card { background: #1c1c1c; border: 1px solid #444; border-radius: 14px; padding: 20px; width: min(460px, 100%); text-align: center; }
+  #feVal { font-size: 44px; font-weight: 700; margin: 6px 0 12px; font-variant-numeric: tabular-nums; min-height: 56px; color: var(--acc); }
+  #fePad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; } #fePad button { font-size: 26px; padding: 12px 0; }
+  #feTa { font-size: 20px; margin: 10px 0 12px; resize: none; }
+  html.tv #fieldEd .card { zoom: 1.4; }
+  /* ---------- nastavitve: sodoben videz v sklopih ---------- */
+  body { background: radial-gradient(1200px 600px at 50% -200px, #2a2118 0%, #111 60%) fixed, #111; }
+  #home { max-width: 860px; padding: 32px 20px 24px; }
+  .hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .hero > div { flex: 1 1 420px; }
+  .hero h1 { font-size: 32px; margin: 0 0 6px; letter-spacing: -.5px; font-weight: 800; }
+  .hero h1 span { color: var(--acc); } .hero h1 .logo { font-size: 24px; vertical-align: 3px; }
+  .hero p { margin: 0; }
+  .tvopt { border: 1px solid #333 !important; border-radius: 12px; padding: 10px 14px !important; background: #1a1b1f; }
+  .sec { background: linear-gradient(180deg, #1e2025, #18191d); border: 1px solid #2b2e35; border-radius: 18px; padding: 18px 22px 16px; margin: 16px 0; box-shadow: 0 8px 24px #0006; }
+  .sec > h2, .sec > summary > h2 { margin: 0 0 14px; display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 700; }
+  .sec h2 .ic { width: 36px; height: 36px; border-radius: 11px; background: #ffab4020; color: var(--acc); display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
+  .tag { margin-left: auto; font-size: 12px; font-weight: 500; color: #999; border: 1px solid #3a3d44; border-radius: 20px; padding: 3px 10px; white-space: nowrap; }
+  .tag.req { color: var(--acc); border-color: #ffab4066; }
+  .sub { font-size: 12px; text-transform: uppercase; letter-spacing: .09em; color: #8a8d94; margin: 18px 0 6px; font-weight: 600; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 10px 0; cursor: pointer; border-top: 1px solid #ffffff0d; }
+  .opt small { display: block; color: #999; font-size: 13px; margin-top: 1px; }
+  .field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 7px 0; }
+  .field > label:first-child { flex: 0 0 250px; color: #ccc; }
+  .field small { font-size: 13px; flex: 1 1 200px; }
+  .filepick { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; margin-bottom: 6px; }
+  .filepick button { min-width: 140px; }
+  input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 26px; border-radius: 13px; background: #3a3d44; position: relative; cursor: pointer; margin: 0; transition: background .2s; }
+  input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #ddd; transition: transform .2s, background .2s; }
+  input[type=checkbox]:checked { background: var(--acc); }
+  input[type=checkbox]:checked::after { transform: translateX(20px); background: #1a1a1a; }
+  input[type=range] { accent-color: var(--acc); }
+  button { transition: border-color .15s, background .15s, transform .05s; }
+  button:hover:not(:disabled) { border-color: #888; } button:active:not(:disabled) { transform: translateY(1px); }
+  button.primary:hover:not(:disabled) { background: #ffbb66; }
+  select, input[type=text], input:not([type]), input[type=number], textarea { border-color: #3d4048; background: #15161a; }
+  #oppList .item, #savedList .item { background: #ffffff06; border: 1px solid #ffffff0d; border-radius: 10px; padding: 8px 12px; margin: 6px 0; }
+  #startBar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 18px; margin: 18px 0; padding: 14px 20px; border-radius: 18px;
+              background: #1b1c20ee; backdrop-filter: blur(10px); border: 1px solid #ffab4055; box-shadow: 0 -6px 24px #0008; }
+  #startBar .sbtxt { flex: 1; min-width: 0; } #startBar #msg { margin-top: 2px; min-height: 0; font-size: 14px; }
+  button.big { font-size: 19px; padding: 12px 36px; border-radius: 12px; }
+  #hudBox .hrow label { flex: 0 0 260px; color: #ccc; }
+  @media (max-width: 600px) { .field > label:first-child, #hudBox .hrow label { flex-basis: 100%; } .filepick { grid-template-columns: 1fr; } }
+
+  .hero > .heroopts { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
+  .heroopts .opt { border-top: 0; }
+  /* zložljivi sklopi */
+  .fold > summary { list-style: none; cursor: pointer; border-radius: 12px; margin: -6px -8px; padding: 6px 8px; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary > h2 { margin: 0; }
+  .fold[open] > summary { margin-bottom: 8px; }
+  .fold > summary:hover { background: #ffffff08; }
+  .chev { font-size: 18px; color: #999; margin-left: 10px; transition: transform .2s; }
+  .tag + .chev { margin-left: 4px; } .fold > summary h2 .chev:first-of-type { }
+  .fold[open] .chev { transform: rotate(180deg); }
+  .fold > summary h2 .tag { margin-left: auto; }
+  .fold > summary h2 .chev { margin-left: 10px; }
+  .fold:not([open]) { padding-bottom: 18px; }
+  /* gumb Začni: jasno drugačen, ko je izbran */
+  #startBtn:focus, #startBtn:focus-visible { background: #fff; color: #000; border-color: #fff; outline: 4px solid var(--acc); outline-offset: 4px;
+    box-shadow: 0 0 0 10px #ffab4033, 0 0 32px #ffab40aa; transform: scale(1.06); }
+  #startBtn { transition: transform .15s, box-shadow .15s, background .15s, color .15s; }
+  #ride { color: #eee; }
+  /* ---------- svetli način (nastavitve, povzetek, okna; vožnja ostane temna zaradi videa) ---------- */
+  html.light { color-scheme: light; --acc-t: #c86a00; }
+  html.light body { background: radial-gradient(1200px 600px at 50% -200px, #ffe6c7 0%, #f2f3f5 60%) fixed, #f2f3f5; color: #1c1d21; }
+  html.light #ride { color-scheme: dark; }
+  html.light .muted { color: #62666d; }
+  html.light :is(#home, #summary, #exitAsk, #fieldEd) button:not(.primary):not(.danger),
+  html.light :is(#home, #summary) a.btn:not(.primary) { background: #fff; color: #1c1d21; border-color: #c9cdd4; }
+  html.light :is(#home, #summary, #exitAsk, #fieldEd) button:hover:not(:disabled) { border-color: #888; }
+  html.light :is(#home, #summary, #exitAsk, #fieldEd) :is(select, input[type=text], input:not([type]), input[type=number], textarea) { background: #fff; color: #1c1d21; border-color: #c9cdd4; }
+  html.light .sec { background: #fff; border-color: #e2e4e9; box-shadow: 0 4px 18px #0000000f; }
+  html.light .sec h2 .ic { background: #ffab4026; color: var(--acc-t); }
+  html.light .hero h1 span, html.light .tag.req, html.light .place, html.light #feVal { color: var(--acc-t); }
+  html.light .tag { color: #6b6f76; border-color: #d6d9de; } html.light .tag.req { border-color: #ffab4099; }
+  html.light .sub { color: #6b6f76; }
+  html.light .opt { border-top-color: #0000000f; } html.light .opt small { color: #62666d; }
+  html.light .field > label:first-child, html.light #hudBox .hrow label { color: #33363c; }
+  html.light input[type=checkbox] { background: #cdd1d8; } html.light input[type=checkbox]::after { background: #fff; box-shadow: 0 1px 3px #0004; }
+  html.light input[type=checkbox]:checked { background: var(--acc); } html.light input[type=checkbox]:checked::after { background: #fff; }
+  html.light #oppList .item, html.light #savedList .item { background: #f6f7f9; border-color: #e5e7eb; }
+  html.light .item { border-bottom-color: #e5e7eb; }
+  html.light #startBar { background: #ffffffee; box-shadow: 0 -6px 24px #0000001a; }
+  html.light #startBtn:focus, html.light #startBtn:focus-visible { background: #1c1d21; color: #fff; border-color: #1c1d21; }
+  html.light .tvopt { background: #fff; border-color: #dcdfe4 !important; }
+  html.light .fold > summary:hover { background: #0000000a; }
+  html.light th, html.light td { border-bottom-color: #e5e7eb; } html.light th { color: #62666d; }
+  html.light #msg.err { color: #c62828; } html.light #storeWarn { color: #a35a00 !important; }
+  html.light :focus-visible { outline-color: var(--acc-t); }
+  html.light #summary .card, html.light #exitAsk .card, html.light #fieldEd .card { background: #fff; border-color: #e2e4e9; color: #1c1d21; }
+  html.light #summary, html.light #exitAsk, html.light #fieldEd { background: #0007; }
+  html.light .grid2 div { color: #62666d; } html.light .grid2 b { color: #111; }
+  /* ---------- ikone ---------- */
+  .i { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  button .i, a.btn .i { margin-right: 6px; }
+  .sec h2 .ic .i { width: 19px; height: 19px; margin: 0; }
+  .hero h1 .logo .i { width: 28px; height: 28px; color: var(--acc); vertical-align: -3px; stroke-width: 2.2; }
+  .opt span > .i { margin-right: 4px; color: var(--acc-t, var(--acc)); }
+  .chev { display: inline-flex; } .chev .i { width: 20px; height: 20px; }
+  #startBtn .i { width: 18px; height: 18px; vertical-align: -3px; }
+  /* ---------- izbira datotek ---------- */
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+  button.pick { display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px dashed #4a4e57; background: #15161a; min-height: 72px; }
+  button.pick .pi { width: 30px; height: 30px; color: var(--acc); margin: 0; }
+  button.pick b { display: block; font-size: 16px; } button.pick small { display: block; color: #999; font-size: 13px; margin-top: 2px; word-break: break-word; }
+  button.pick.ok { border-style: solid; border-color: #ffab4066; }
+  /* ---------- predogled poti ---------- */
+  #routeCard { margin: 4px 0 8px; border: 1px solid #2b2e35; border-radius: 14px; overflow: hidden; background: #121316; }
+  .rc-top { display: grid; grid-template-columns: 1fr 1fr 1.25fr; }
+  .rc-media { position: relative; aspect-ratio: 16 / 9; background: #0c0d10; }
+  .rc-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rc-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #666; font-size: 13px; }
+  .rc-ph .i { width: 30px; height: 30px; }
+  .badge { position: absolute; right: 8px; bottom: 8px; background: #000c; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  #rcMap { width: 100%; aspect-ratio: 16 / 9; display: block; background: #1b1b1b; }
+  .rc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px 14px; align-content: center; }
+  .rc-stats div { font-size: 12px; color: #999; display: flex; flex-direction: column; }
+  .rc-stats b { font-size: 18px; white-space: nowrap; color: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rc-stats div b { color: #eee; } .rc-stats .i { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+  #rcProf { width: 100%; height: 90px; display: block; border-top: 1px solid #2b2e35; }
+  /* shranjene poti kot kartice */
+  #savedList { display: grid; gap: 8px; }
+  .scard { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: center; padding: 8px; border-radius: 12px; background: #ffffff06; border: 1px solid #ffffff0d; }
+  .scard .sthumb { width: 96px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #0c0d10; display: flex; align-items: center; justify-content: center; color: #555; }
+  .scard .sthumb img { width: 100%; height: 100%; object-fit: cover; }
+  .scard .sinfo { min-width: 0; } .scard .sinfo b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scard .sinfo .muted { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .scard svg.spark { display: block; width: 160px; height: 22px; margin-top: 3px; }
+  .scard .sbtn { display: flex; gap: 6px; }
+  .ibtn { padding: 8px 10px; } .ibtn .i { margin: 0; }
+  /* ---------- statusni čipi ---------- */
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 10px 3px 6px; border-radius: 999px; border: 1px dashed #555a63; color: #aaa; white-space: nowrap; }
+  .chip .i { width: 15px; height: 15px; margin: 0; }
+  .chip.ok { border-style: solid; border-color: #43a04788; color: #c8e6c9; background: #43a0471a; }
+  .chip.ok .i { color: #66bb6a; stroke-width: 2.6; }
+  #need { font-size: 13px; font-variant-numeric: tabular-nums; }
+  /* ---------- pomoč in napake ---------- */
+  button.qb { background: none !important; border: 0 !important; padding: 2px 4px; color: #888 !important; font-size: 18px; line-height: 1; }
+  button.qb .i { margin: 0; } button.qb:hover { color: var(--acc) !important; }
+  .ht { display: none !important; flex-basis: 100% !important; font-size: 13px; line-height: 1.45; background: #ffffff08; border-left: 3px solid var(--acc); border-radius: 0 8px 8px 0; padding: 6px 10px; margin: 4px 0; }
+  .showhelp > .ht, .showhelp .ht { display: block !important; }
+  .showhelp > button.qb, .showhelp button.qb { color: var(--acc) !important; }
+  .invalid { border-color: #e53935 !important; box-shadow: 0 0 0 3px #e5393533; }
+  .ferr { color: #ff8a80; font-size: 13px; margin: -2px 0 6px; }
+  /* ---------- med tekom: steklene plošče ---------- */
+  .glass, #stats, #board, #status, #prog, .hint, #map { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  #stats { background: #0b0c10b8; border: 1px solid #ffffff1f; border-radius: 20px; padding: 10px 6px; width: fit-content; max-width: 100%; margin: 12px auto; gap: 6px 0; box-shadow: 0 10px 30px #0008; }
+  .stat { padding: 2px 18px; border-left: 1px solid #ffffff17; }
+  .stat:first-child { border-left: 0; }
+  .stat .l { font-size: 11px; letter-spacing: .12em; color: #9aa0a8; font-weight: 600; }
+  .stat .v { font-size: 36px; font-weight: 700; letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .stat .u { font-size: 12px; color: #9aa0a8; }
+  #bottom { background: linear-gradient(to top, #000d 10%, #0000); }
+  #buttons button { background: #0b0c10b8; backdrop-filter: blur(10px); border-color: #ffffff2b; border-radius: 999px; padding: 9px 18px; }
+  #buttons button.danger { background: #c62828; border-color: #e53935; }
+  #board { background: #0b0c10b8; border: 1px solid #ffffff1f; border-radius: 16px; padding: 10px 14px; box-shadow: 0 10px 30px #0008; }
+  #status { background: #0b0c10b8; border: 1px solid #ffffff1f; border-radius: 10px; }
+  #prog { background: #0b0c10c8; border: 1px solid #ffffff1f; border-radius: 16px; box-shadow: 0 10px 30px #0008; }
+  .hint { background: #0b0c10c8; border: 1px solid #ffffff1f; border-radius: 14px; box-shadow: 0 8px 24px #0007; }
+  #map { border: 1px solid #ffffff2b; box-shadow: 0 10px 30px #0008; }
+  #ride, #stats, #board, #prog, .hint { font-variant-numeric: tabular-nums; }
+  /* ---------- povzetek ---------- */
+  #summary .card { width: min(820px, 100%); max-height: 94vh; overflow: auto; border-radius: 20px; padding: 26px; }
+  .grid2 { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+  .grid2 > div { background: #ffffff07; border: 1px solid #ffffff0f; border-radius: 12px; padding: 10px 12px; font-size: 12px; letter-spacing: .04em; }
+  .grid2 b { font-size: 22px; letter-spacing: 0; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .charts { display: grid; gap: 14px; margin: 18px 0; }
+  .chart h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #aaa; display: flex; justify-content: space-between; }
+  .chart h4 span { font-weight: 400; font-variant-numeric: tabular-nums; }
+  .chart canvas { width: 100%; height: 120px; display: block; }
+  .splits td { font-variant-numeric: tabular-nums; } .splits .pbar { height: 8px; border-radius: 4px; background: var(--acc); opacity: .85; min-width: 4px; }
+  /* svetli način za nove dele */
+  html.light button.pick { background: #fff; border-color: #c9cdd4; } html.light button.pick.ok { border-color: #ffab40aa; }
+  html.light button.pick .pi { color: var(--acc-t); } html.light button.pick small { color: #62666d; }
+  html.light #routeCard { background: #fafafb; border-color: #e2e4e9; } html.light .rc-stats div b { color: #111; } html.light .rc-stats div { color: #62666d; }
+  html.light .rc-media { background: #eceef1; } html.light .rc-ph { color: #999; } html.light #rcProf { border-top-color: #e2e4e9; }
+  html.light .scard { background: #f6f7f9; border-color: #e5e7eb; } html.light .scard .sthumb { background: #e5e7eb; color: #999; }
+  html.light .chip { border-color: #c4c8cf; color: #555; } html.light .chip.ok { color: #1b5e20; background: #43a0471a; border-color: #43a04799; } html.light .chip.ok .i { color: #2e7d32; }
+  html.light .ht { background: #00000006; } html.light .ferr { color: #c62828; }
+  html.light .grid2 > div { background: #f6f7f9; border-color: #e5e7eb; } html.light .chart h4 { color: #555; }
+  @media (max-width: 760px) { .rc-top { grid-template-columns: 1fr 1fr; } .rc-stats { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } .picks { grid-template-columns: 1fr; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8.5 8.5h.01M15.5 15.5h.01M12 12h.01M15.5 8.5h.01M8.5 15.5h.01" stroke-width="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-ghost" viewBox="0 0 24 24"><path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-mtn" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 12h18M3 8v8M21 8v8M8 10v4M12 10v4M16 10v4"/></symbol>
+  <symbol id="i-angle" viewBox="0 0 24 24"><path d="M3 20h18L3 6z"/><path d="M8 20a5 5 0 0 0-1.5-3.6"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+</svg>
+
+<div id="home">
+  <header class="hero">
+    <div>
+      <h1><span class="logo"><svg class="i" aria-hidden="true"><use href="#i-mtn"/></svg></span> Domyos <span>Trail</span></h1>
+      <p class="muted">Video in GPX pot, sinhronizirana s hitrostjo tekaške steze Domyos T540C.
+        Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.</p>
+    </div>
+    <div class="heroopts">
+      <label class="opt tvopt"><input id="lightMode" type="checkbox"><span><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg> Svetli način<small>izklopljeno = temni</small></span></label>
+      <label class="opt tvopt"><input id="tvMode" type="checkbox"><span><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg> TV način<small>večji prikaz, daljinec</small></span></label>
+    </div>
+  </header>
+
+  <section class="sec">
+    <h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-route"/></svg></span>Pot in video <span class="tag req">obvezno</span></h2>
+    <div class="picks">
+      <button id="videoBtn" class="pick"><svg class="i pi" aria-hidden="true"><use href="#i-video"/></svg><span><b>Video</b><small id="videoName">izberi datoteko (mp4)</small></span></button>
+      <button id="gpxBtn" class="pick"><svg class="i pi" aria-hidden="true"><use href="#i-route"/></svg><span><b>GPX pot</b><small id="routeInfo">izberi datoteko .gpx</small></span></button>
+    </div>
+    <div id="routeCard" hidden>
+      <div class="rc-top">
+        <div class="rc-media"><img id="rcThumb" alt=""><div id="rcNoVid" class="rc-ph"><svg class="i" aria-hidden="true"><use href="#i-video"/></svg><span>ni videa</span></div><span id="rcDur" class="badge" hidden></span></div>
+        <canvas id="rcMap" width="480" height="270"></canvas>
+        <div class="rc-stats" id="rcStats"></div>
+      </div>
+      <canvas id="rcProf" width="1200" height="150"></canvas>
+    </div>
+    <div class="field">
+      <label for="offset">Začetni zamik videa (s)</label>
+      <input id="offset" type="number" min="0" step="1" value="0" style="width:90px"><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Čas v videu, kjer se začne pot (preskoči uvodne napise). Med tekom ga popraviš s tipkama [ in ] za ±1 s.</small>
+    </div>
+    <label class="opt" id="useTimeRow" hidden><input id="useTime" type="checkbox" checked>
+      <span>Uporabi čase iz GPX<small>video sledi ritmu, s katerim je bila pot posneta, namesto enakomerne hitrosti</small></span></label>
+    <div id="storeInfo" class="muted" style="font-size:12px;margin-top:6px" hidden></div>
+    <div id="storeWarn" class="muted" style="color:#ffcc80" hidden></div>
+    <div id="savedBox" hidden><div class="sub">Shranjene poti</div><div id="savedList"></div></div>
+  </section>
+
+  <section class="sec">
+    <h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-gauge"/></svg></span>Steza in naprave <span class="tag req">obvezno</span></h2>
+    <label class="opt"><input id="simulate" type="checkbox"><span>Simulirana steza<small>brez naprave; hitrost s tipkama ↑ ↓</small></span></label>
+    <div id="bleBox">
+      <div class="row">
+        <button id="connectBtn"><svg class="i" aria-hidden="true"><use href="#i-bt"/></svg> Poišči in poveži stezo</button>
+        <button id="connectOther" hidden>Izberi drugo napravo</button>
+      </div>
+      <label class="opt"><input id="showAll" type="checkbox"><span>Prikaži vse Bluetooth naprave<small>če se steza ne pokaže na seznamu</small></span></label>
+      <div class="field">
+        <label for="maxIncline">Največji naklon za stezo</label>
+        <input id="maxIncline" type="range" min="0" max="15" step="1" value="10" style="flex:1;max-width:260px">
+        <b id="maxInclineVal">10 %</b>
+      </div>
+    </div>
+    <div class="row">
+      <button id="hrBtn"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg> Poveži merilnik utripa</button>
+      <span id="hrInfo" class="muted">neobvezno · pas ali zapestnica z oddajo utripa prek Bluetooth</span>
+    </div>
+    <div class="sub">Nastavitve steze</div>
+    <div class="field">
+      <label for="weight">Tvoja teža (kg)</label>
+      <input id="weight" type="number" min="30" max="200" step="1" value="75" style="width:80px">
+      <small class="muted">za oceno moči</small>
+    </div>
+    <div class="field">
+      <label for="flatIncline">Ravna pot = naklon (%)</label>
+      <input id="flatIncline" type="number" min="0" max="3" step="0.5" value="1" style="width:80px"><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Običajno 1 %: nadomesti zračni upor, ki ga na stezi ni. Klanci s poti se prištejejo temu naklonu.</small>
+    </div>
+    <div class="field">
+      <label for="stopRate">Upočasnitev ob ustavljanju (km/h na s)</label>
+      <input id="stopRate" type="number" min="0.5" max="5" step="0.5" value="1" style="width:80px"><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Gumb »Pavza« (ali OK na daljincu) ustavlja postopoma s to hitrostjo; drugi pritisk ustavi takoj. Nadaljuješ s tipko Start na konzoli. Tipka Stop na konzoli vedno deluje takoj.</small>
+    </div>
+  </section>
+
+  <details class="sec fold" id="progSec">
+    <summary><h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg></span>Program in cilj <span class="tag" id="progTag">neobvezno</span><span class="chev"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></h2></summary>
+    <div class="row">
+      <select id="progSel" style="max-width:380px"></select>
+      <span id="progMsg" class="muted"></span>
+    </div>
+    <div class="hh"><textarea id="progText" rows="3" spellcheck="false" placeholder="10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje"></textarea>
+    <div class="row" style="margin:4px 0 0"><span class="muted" style="font-size:13px">Zapis programa</span><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button></div>
+    <small class="muted ht">Vsaka vrstica: trajanje (2:00, 5min, 90s, 400m, 1km), hitrost (12 ali tempo 5:00/km) in ime. Ponovitve: 6x(…; …). Hitrosti prilagodi sebi!</small></div>
+    <label class="opt"><input id="progAuto" type="checkbox" checked>
+      <span>Program sam nastavlja hitrost steze<small>previdno in počasi; če hitrost spremeniš na konzoli, program do naslednjega odseka miruje</small></span></label>
+    <div class="field">
+      <label for="progMax">Največja hitrost programa (km/h)</label>
+      <input id="progMax" type="number" min="4" max="20" step="0.5" value="14" style="width:80px">
+    </div>
+    <label class="opt"><input id="voiceProg" type="checkbox" checked>
+      <span>Glasovna navodila programa in cilja<small>odsek, odštevanje, cilj dosežen</small></span></label>
+    <div class="sub">Cilj</div>
+    <div class="row">
+      <select id="goalKind"><option value="none">brez cilja</option><option value="dist">razdalja (km)</option><option value="time">čas (min)</option></select>
+      <input id="goalValue" type="number" min="0.1" step="0.1" value="5" style="width:80px">
+      <span id="goalTimeWrap"><label for="goalTime">ciljni čas</label> <input id="goalTime" placeholder="npr. 30:00" style="width:100px"></span><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Pri cilju z razdaljo lahko vpišeš še ciljni čas: med tekom vidiš, koliko si pred ali za načrtom. Steza se ob cilju ne ustavi sama.</small>
+    </div>
+  </details>
+
+  <details class="sec fold" id="oppSec">
+    <summary><h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span>Virtualni tekmeci <span class="tag" id="oppTag">neobvezno · največ 6</span><span class="chev"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></h2></summary>
+    <div class="sub">Tekač z enakomernim tempom</div>
+    <div class="row">
+      <input id="oppName" placeholder="Ime (npr. Ana)" style="width:150px">
+      <input id="oppPace" placeholder="tempo m:ss /km ali km/h" style="width:170px">
+      <button id="oppAdd"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg> Dodaj tekača</button>
+    </div>
+    <div class="sub">Naključni tekmeci</div>
+    <div class="row">
+      <select id="rndCount" aria-label="Število naključnih tekmecev"><option value="1">1 tekač</option><option value="2">2 tekača</option><option value="3" selected>3 tekači</option><option value="4">4 tekači</option><option value="5">5 tekačev</option></select>
+      <label for="rndFrom">tempo od</label><input id="rndFrom" value="4:45" style="width:80px">
+      <label for="rndTo">do</label><input id="rndTo" value="6:30" style="width:80px">
+      <button id="rndAdd"><svg class="i" aria-hidden="true"><use href="#i-dice"/></svg> Dodaj naključne</button><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.</small>
+    </div>
+    <div class="sub">Duh prejšnje vadbe</div>
+    <div class="row">
+      <select id="ghostSel" style="max-width:340px"></select>
+      <button id="ghostAdd"><svg class="i" aria-hidden="true"><use href="#i-ghost"/></svg> Dodaj duha</button>
+      <button id="ghostBest">Moj najboljši čas na poti</button>
+    </div>
+    <div class="sub" style="display:flex;align-items:center">Na startu <button id="oppClear" style="margin-left:auto;font-size:13px;padding:4px 12px">Odstrani vse</button></div>
+    <div id="oppList"></div>
+    <label class="opt"><input id="oppTerrain" type="checkbox" checked>
+      <span>Tekmeci na vzponih upočasnijo<small>nastavljeni tempo velja za ravnino</small></span></label>
+    <label class="opt"><input id="showGhost" type="checkbox" checked>
+      <span>Duhci tekmecev na videu<small>svetle sive figure pred tabo, ko je tekmec v bližini</small></span></label>
+  </details>
+
+  <details class="sec fold" id="duringSec">
+    <summary><h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg></span>Med tekom <span class="tag" id="duringTag">namigi · glas</span><span class="chev"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></h2></summary>
+    <label class="opt"><input id="showHints" type="checkbox" checked>
+      <span>Obvestila na zaslonu<small>hrib ali spust čez 50 m, zavoji, tekmec 20 m pred/za mano, prehitevanje</small></span></label>
+    <label class="opt"><input id="voiceKm" type="checkbox" checked>
+      <span>Glasovni klic po vsakem kilometru<small>čas, utrip, mesto; deluje tudi brez drugih namigov</small></span></label>
+    <label class="opt"><input id="voice" type="checkbox">
+      <span>Glasovna obvestila<small>govor brskalnika; slovenski glas je odvisen od sistema</small></span></label>
+    <div class="field">
+      <label for="tileUrl">Vir ploščic zemljevida</label>
+      <input id="tileUrl" placeholder="samodejno (OpenStreetMap)" spellcheck="false" style="flex:1;min-width:220px"><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Prazno = OpenStreetMap. Ta ploščice dovoli samo, ko je aplikacija odprta prek strežnika (http:// ali https://), ker zahteva glavo Referer, ki je brskalnik pri datoteki (file://) ne pošlje.
+        Lasten vir: naslov z {z}, {x} in {y}, npr. od MapTiler ali Thunderforest z brezplačnim ključem, recimo https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=TVOJ_KLJUČ</small>
+    </div>
+    <div id="mapNote" class="muted" style="font-size:13px;color:#ffcc80" hidden></div>
+    <div class="muted" style="font-size:13px;margin-top:6px">Ob koncu poti se steza samodejno postopoma ustavi in vadba se konča.</div>
+  </details>
+
+  <details class="sec fold" id="hudSec">
+    <summary><h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-monitor"/></svg></span>Velikost prikaza <span class="tag">med tekom</span><span class="chev"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></h2></summary>
+    <div class="muted" style="font-size:13px">Spreminjaš lahko tudi med tekom (gumba »Prikaz −/+«, tipki − in +). Zemljevid 0 % = skrit.</div>
+    <div id="hudBox">
+      <div class="hrow"><label for="hudStats">Številke (hitrost, tempo, razdalja …)</label><input id="hudStats" type="range" min="50" max="250" step="10" value="100"><span id="hudStatsV"></span></div>
+      <div class="hrow"><label for="hudMap">Zemljevid</label><input id="hudMap" type="range" min="0" max="250" step="10" value="100"><span id="hudMapV"></span></div>
+      <div class="hrow"><label for="hudHints">Namigi, obvestila in program</label><input id="hudHints" type="range" min="50" max="250" step="10" value="100"><span id="hudHintsV"></span></div>
+      <div class="hrow"><label for="hudBoard">Lestvica tekmecev</label><input id="hudBoard" type="range" min="50" max="250" step="10" value="100"><span id="hudBoardV"></span></div>
+      <div class="hrow"><label for="hudProf">Profil poti</label><input id="hudProf" type="range" min="50" max="250" step="10" value="100"><span id="hudProfV"></span></div>
+    </div>
+  </details>
+
+  <div id="startBar">
+    <button id="startBtn" class="primary big" disabled><svg class="i" aria-hidden="true"><use href="#i-play"/></svg> Začni</button>
+    <div class="sbtxt"><div id="chips"></div><div id="need" class="muted"></div><div id="msg"></div></div>
+  </div>
+
+  <details class="sec fold" id="histBox" hidden>
+    <summary><h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-chart"/></svg></span>Zgodovina vadb <span class="tag" id="histTag"></span><span class="chev"><svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></span></h2></summary>
+    <div id="histTotals" class="muted"></div>
+    <div id="histList" style="overflow-x:auto"></div>
+    <div class="row"><button id="histExport"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg> Izvozi vse (JSON)</button></div>
+  </details>
+  <p class="muted" style="font-size:13px;text-align:center">Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek
+     <code>http://localhost</code>. Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.</p>
+</div>
+
+<div id="ride" hidden>
+  <video id="video" playsinline></video>
+  <canvas id="ghosts"></canvas>
+  <canvas id="map" width="560" height="448"></canvas>
+  <div id="board" hidden></div>
+  <div id="hints"><div id="hTerrain" class="hint"></div><div id="hTurn" class="hint"></div><div id="hRun" class="hint"></div><div id="toast" class="hint"></div></div>
+  <div id="prog" hidden><div class="ps"></div><div class="pn"></div><div class="bar"><i></i></div><div class="pg"></div></div>
+  <div id="pauseBox" hidden></div>
+  <div id="status"><span id="statusMsg"></span> <span id="nudgeInfo"></span></div>
+  <div id="bottom">
+    <canvas id="profile" width="1600" height="112"></canvas>
+    <div id="stats"></div>
+    <div id="buttons">
+      <button id="stopBtn" class="danger" title="tipka OK / Enter">❚❚ PAVZA</button>
+      <button id="spdMinus" title="tipka ,">Hitrost −0,1</button>
+      <button id="spdPlus" title="tipka .">Hitrost +0,1</button>
+      <button id="fsBtn" title="tipka F">Celozaslonski</button>
+      <button id="hudMinus" title="tipka −">Prikaz −</button>
+      <button id="hudPlus" title="tipka +">Prikaz +</button>
+      <button id="exitBtn">Končaj</button>
+    </div>
+  </div>
+</div>
+
+<div id="exitAsk" hidden>
+  <div class="card">
+    <h2 style="margin-top:0">Zapreti aplikacijo?</h2>
+    <div class="muted" style="margin-bottom:16px">Shranjene nastavitve in zgodovina ostanejo.</div>
+    <div class="row" style="justify-content:center"><button id="exitNo" class="primary">Ostani</button><button id="exitYes">Zapri aplikacijo</button></div>
+  </div>
+</div>
+
+<div id="fieldEd" hidden>
+  <div class="card">
+    <div id="feTitle" class="muted"></div>
+    <div id="feVal"></div>
+    <textarea id="feTa" rows="1" spellcheck="false"></textarea>
+    <div id="fePad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="sep" id="feSep">.</button><button data-k="0">0</button><button data-k="bk">⌫</button>
+    </div>
+    <div class="row" id="feStep" style="justify-content:center"><button id="feM10"></button><button id="feM1"></button><button id="feP1"></button><button id="feP10"></button></div>
+    <div class="row" style="justify-content:center"><button id="feOk" class="primary">Potrdi</button><button id="feCancel">Prekliči</button></div>
+  </div>
+</div>
+
+<div id="summary" hidden>
+  <div class="card">
+    <h2 style="margin-top:0">Povzetek vadbe</h2>
+    <div id="sumBody"></div>
+    <div class="row" style="margin-top:18px">
+      <a id="tcxLink" class="btn primary" download="vadba.tcx"><svg class="i" aria-hidden="true"><use href="#i-dl"/></svg> Prenesi TCX (Strava, Garmin)</a>
+      <button id="sumClose">Zapri</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====================================================================
+     JEDRO: protokol, GPX, sinhronizacija (čista logika, testirana v Nodu)
+     ==================================================================== -->
+<script id="core">
+'use strict';
+
+// ---------- protokol Domyos (po QZ) ----------
+const UART_SERVICE = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
+const WRITE_CHAR   = '49535343-8841-43f4-a8d4-ecbe34729bb3';
+const NOTIFY_CHAR  = '49535343-1e4d-4bd9-ba61-23c647249616';
+const BTN_START = 0x06, BTN_STOP = 0x07;
+const CHUNK = 20, STATUS_LEN = 26;
+
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const checksum = (b) => b.reduce((a, x) => a + x, 0) & 0xff;
+const withChecksum = (b) => Uint8Array.from([...b, checksum(b)]);
+const cmd = (label, bytes) => ({ label, bytes: Uint8Array.from(bytes) });
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+
+/** Razreže ukaz na kose po 20 B; samo zadnji kos čaka na odgovor steze. */
+function chunksOf(bytes) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const end = Math.min(i + CHUNK, bytes.length);
+    out.push({ data: bytes.slice(i, end), wait: end === bytes.length });
+  }
+  return out;
+}
+
+const noOpCmd = () => cmd('noOp', [0xf0, 0xac, 0x9c]);
+const stopCmd = () => cmd('stop', [0xf0, 0xc8, 0x00, 0xb8]);
+
+function speedInclineCmd(speedKmh, inclinePct) {
+  const sp = clampInt(Math.round(speedKmh * 10), 0, 0xffff);
+  const inc = clampInt(Math.round((Math.round(inclinePct * 2) / 2) * 10), 0, 0xffff);
+  const b = new Array(22).fill(0xff);
+  b[0] = 0xf0; b[1] = 0xad;
+  b[4] = sp >> 8; b[5] = sp & 0xff;
+  b[13] = inc >> 8; b[14] = inc & 0xff;
+  return cmd(`speed=${speedKmh} incline=${inclinePct}`, withChecksum(b));
+}
+
+function fanCmd(level) {
+  if (!(level >= 0 && level <= 5)) throw new RangeError('ventilator 0..5');
+  return cmd(`fan=${level}`, withChecksum([0xf0, 0xca, level]));
+}
+
+function displayCmd({ elapsedSeconds, distanceKm, kcal, heartRate, inclinePct, speedKmh }) {
+  const d = [0xf0, 0xcb, 0x03, 0x00, 0x00, 0xff, 0x01, 0x00, 0x00, 0x02, 0x01, 0x00,
+             0x00, 0x00, 0x01, 0x00, 0x05, 0x01, 0x01, 0x00, 0x0c, 0x01, 0x01, 0x00,
+             0x00, 0x01];
+  const u16 = (v) => clampInt(Math.round(v), 0, 0xffff);
+  if (elapsedSeconds > 5999) {
+    d[3] = Math.floor(elapsedSeconds / 3600) & 0xff;
+    d[4] = Math.floor(elapsedSeconds / 60) % 60;
+  } else {
+    d[3] = Math.floor(elapsedSeconds / 60) & 0xff;
+    d[4] = elapsedSeconds % 60;
+  }
+  let value, dec;
+  if (distanceKm < 10)       { value = u16(distanceKm * 100); dec = 2; }
+  else if (distanceKm < 100) { value = u16(distanceKm * 10);  dec = 1; }
+  else                       { value = u16(distanceKm);       dec = 0; }
+  d[7] = value >> 8; d[8] = value & 0xff; d[9] = dec;
+  d[12] = clampInt(Math.round(heartRate), 0, 255);
+  d[16] = clampInt(u16(inclinePct * 10), 0, 255);
+  d[20] = clampInt(u16(speedKmh * 10), 0, 255);
+  const k = u16(kcal);
+  d[23] = k >> 8; d[24] = k & 0xff;
+  return cmd(`display t=${elapsedSeconds}`, withChecksum(d));
+}
+
+/** Začetno zaporedje; z startTape še zažene trak (kot QZ ob tipki Start). */
+function initSequence({ startTape = false, lastSpeedKmh = 0, lastInclinePct = 0, syncStart = false } = {}) {
+  const c = [
+    cmd('init', [0xf0, 0xc8, 0x01, 0xb9]),
+    cmd('init', [0xf0, 0xc9, 0xb9]),
+    cmd('init', [0xf0, 0xa3, 0x93]),
+    cmd('init', [0xf0, 0xa4, 0x94]),
+    cmd('init', [0xf0, 0xa5, 0x95]),
+    cmd('init', [0xf0, 0xab, 0x9b]),
+    cmd('init', [0xf0, 0xc4, 0x03, 0xb7]),
+  ];
+  const bt = cmd('init bt icon', [
+    0xf0, 0xcb, 0x02, 0x00, 0x08, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0x00,
+    0x00, 0x01, 0xff, 0xff, 0xff, 0xff, 0xb6]);
+  if (syncStart) { c.push(speedInclineCmd(lastSpeedKmh, lastInclinePct), bt); }
+  if (startTape) {
+    if (!syncStart) c.push(speedInclineCmd(lastSpeedKmh, lastInclinePct), bt);
+    c.push(cmd('init power', [
+      0xf0, 0xad, 0xff, 0xff, 0x00, 0x05, 0xff, 0xff, 0xff, 0xff,
+      0xff, 0xff, 0xff, 0x00, 0x00, 0xff, 0xff, 0xff, 0x01, 0xff,
+      0xff, 0xff, 0x94]));
+    c.push(cmd('init start tape', [
+      0xf0, 0xcb, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+      0xff, 0xff, 0xff, 0xff, 0x01, 0x00, 0x14, 0x01, 0xff, 0xff,
+      0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xbd]));
+    c.push(speedInclineCmd(lastSpeedKmh, lastInclinePct));
+  }
+  return c;
+}
+
+/** 26-bajtni paket stanja -> objekt (ali null). */
+function parseStatus(p) {
+  if (p.length !== STATUS_LEN) return null;
+  const raw = (p[2] << 8) | p[3];
+  let incline = raw > 10000 ? (raw - 65512) / 10 : (raw - 1000) / 10;
+  if (incline < 0) incline = 0;
+  return {
+    speedKmh: p[7] / 10,
+    inclinePct: incline,
+    kcal: (p[10] << 8) | p[11],
+    distanceKm: ((p[12] << 8) | p[13]) / 10,
+    heartRate: p[18],
+    fanLevel: p[23],
+    button: p[22],
+  };
+}
+
+/** Sestavlja pakete stanja, ki jih nekatere steze razdelijo (zrcali QZ). */
+class PacketAssembler {
+  constructor() { this.last = null; this.incomplete = false; }
+  static starts(v, a, b) { return v.length >= 2 && v[0] === a && v[1] === b; }
+  add(raw) {
+    let v = Uint8Array.from(raw);
+    const ack = v.length !== CHUNK;
+    const last = this.last;
+    if (last && last.length === CHUNK &&
+        ((PacketAssembler.starts(last, 0xf0, 0xbc) && v.length === 6) ||
+         (PacketAssembler.starts(last, 0xf0, 0xdb) && v.length === 7))) {
+      this.incomplete = false;
+      v = Uint8Array.from([...last, ...v]);
+    }
+    this.last = v;
+    if (v.length !== STATUS_LEN) {
+      if (v.length === CHUNK && (PacketAssembler.starts(v, 0xf0, 0xbc) || PacketAssembler.starts(v, 0xf0, 0xdb))) {
+        this.incomplete = true;
+      }
+      return { status: null, ack };
+    }
+    return { status: v, ack };
+  }
+}
+
+// ---------- GPX pot ----------
+function haversine(la1, lo1, la2, lo2) {
+  const R = 6371000, rad = (d) => d * Math.PI / 180;
+  const dLa = rad(la2 - la1), dLo = rad(lo2 - lo1);
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/** raw: [{lat, lon, ele, t?}] -> pot z razdaljo, višino, naklonom, položajem in (če GPX ima čase) časom. */
+function makeRoute(raw, name = '') {
+  const pts = [];
+  let dist = 0, lastEle = null;
+  for (const r of raw) {
+    if (!isFinite(r.lat) || !isFinite(r.lon)) continue;
+    const ele = isFinite(r.ele) ? r.ele : (lastEle ?? 0);
+    lastEle = ele;
+    const t = isFinite(r.t) ? r.t : NaN;
+    if (pts.length) {
+      const p = pts[pts.length - 1];
+      const step = haversine(p.lat, p.lon, r.lat, r.lon);
+      if (step < 0.1) { if (isFinite(t) && !(p.tDep > t)) p.tDep = t; continue; }   // stoji: čas odhoda
+      dist += step;
+    }
+    pts.push({ lat: r.lat, lon: r.lon, ele, d: dist, tArr: t, tDep: t });
+  }
+  if (pts.length < 2) throw new Error('GPX ne vsebuje vsaj dveh točk poti.');
+
+  const length = pts[pts.length - 1].d;
+  const STEP = 10, RADIUS = 3;
+  const cl = (d) => Math.min(Math.max(d, 0), length);
+  const seg = (d) => {
+    let lo = 0, hi = pts.length - 2;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (pts[mid].d <= d) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  const interp = (d, f) => {
+    d = cl(d); const i = seg(d), a = pts[i], b = pts[i + 1];
+    const span = b.d - a.d, t = span <= 0 ? 0 : (d - a.d) / span;
+    return f(a, b, t);
+  };
+  const rawEle = (d) => interp(d, (a, b, t) => a.ele + (b.ele - a.ele) * t);
+  const n = Math.ceil(length / STEP) + 1;
+  const rawGrid = Array.from({ length: n }, (_, i) => rawEle(i * STEP));
+  const grid = rawGrid.map((_, i) => {
+    let s = 0, c = 0;
+    for (let k = i - RADIUS; k <= i + RADIUS; k++) if (k >= 0 && k < n) { s += rawGrid[k]; c++; }
+    return s / c;
+  });
+  const elev = (d) => {
+    const x = cl(d) / STEP, i = Math.min(Math.max(Math.floor(x), 0), n - 1), j = Math.min(i + 1, n - 1);
+    return grid[i] + (grid[j] - grid[i]) * (x - i);
+  };
+
+  // --- časi iz GPX (neobvezno): kdaj je bil posnet vsak del poti ---
+  let hasTime = pts.filter((p) => isFinite(p.tArr)).length >= Math.max(2, Math.ceil(pts.length * 0.9));
+  let totalTime = 0;
+  if (hasTime) {
+    const known = pts.map((p, i) => (isFinite(p.tArr) ? i : -1)).filter((i) => i >= 0);
+    pts.forEach((p, i) => {
+      if (isFinite(p.tArr)) return;
+      const a = [...known].reverse().find((k) => k < i), b = known.find((k) => k > i);
+      let t;
+      if (a === undefined) t = pts[b].tArr; else if (b === undefined) t = pts[a].tDep;
+      else t = pts[a].tDep + (pts[b].tArr - pts[a].tDep) * (p.d - pts[a].d) / (pts[b].d - pts[a].d);
+      p.tArr = p.tDep = t;
+    });
+    let prev = -Infinity;
+    for (const p of pts) { p.tArr = Math.max(p.tArr, prev); p.tDep = Math.max(p.tDep, p.tArr); prev = p.tDep; }
+    const t0 = pts[0].tArr;
+    for (const p of pts) { p.tArr = (p.tArr - t0) / 1000; p.tDep = (p.tDep - t0) / 1000; }
+    totalTime = pts[pts.length - 1].tArr;
+    if (!(totalTime > 0)) hasTime = false;
+  }
+  // čas (s od začetka posnetka), ob premoru sprejmemo čas odhoda
+  const timeAt = (d) => {
+    d = cl(d); const i = seg(d), a = pts[i], b = pts[i + 1];
+    if (d <= a.d) return a.tDep;
+    return a.tDep + (b.tArr - a.tDep) * (d - a.d) / (b.d - a.d);
+  };
+
+  return {
+    name, points: pts, length, elev, hasTime, totalTime, timeAt: hasTime ? timeAt : null,
+    grade(d, w = 60) {
+      const d0 = cl(d - w / 2), d1 = cl(d + w / 2);
+      return d1 - d0 <= 0 ? 0 : (elev(d1) - elev(d0)) / (d1 - d0) * 100;
+    },
+    pos: (d) => interp(d, (a, b, t) => ({ lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t })),
+    profile: (k) => Array.from({ length: k }, (_, i) => elev(length * i / (k - 1))),
+  };
+}
+
+// ---------- sinhronizacija videa ----------
+class RouteSync {
+  /**
+   * timeFn(d) = čas v posnetku (s) na razdalji d; z njim video sledi hitrosti, s katero je bila pot posneta
+   * (totalTimeSec = trajanje posnetka). Brez njega se predpostavlja enakomerna hitrost.
+   */
+  constructor({ routeLengthM, videoDurationSec, videoOffsetSec = 0, seekThresholdSec = 3, minRate = 0.1, maxRate = 4,
+                timeFn = null, totalTimeSec = 0 }) {
+    Object.assign(this, { L: routeLengthM, D: videoDurationSec, off: videoOffsetSec,
+                          thr: seekThresholdSec, minRate, maxRate, distanceM: 0, nudge: 0,
+                          timeFn: timeFn && totalTimeSec > 0 ? timeFn : null, totalT: totalTimeSec });
+  }
+  get usable() { return this.D - this.off; }
+  get progress() { return Math.min(Math.max(this.distanceM / this.L, 0), 1); }
+  get finished() { return this.distanceM >= this.L; }
+  get target() {
+    const frac = this.timeFn ? Math.min(Math.max(this.timeFn(this.distanceM) / this.totalT, 0), 1) : this.progress;
+    return Math.min(Math.max(this.off + frac * this.usable + this.nudge, 0), this.D);
+  }
+  advance(speedKmh, dtSec) { if (speedKmh > 0) this.distanceM = Math.min(this.L, this.distanceM + speedKmh / 3.6 * dtSec); }
+  nominalRate(speedKmh) {
+    const v = speedKmh / 3.6, linear = v * (this.usable / this.L);
+    if (!this.timeFn) return linear;
+    const W = 30, d0 = Math.max(0, this.distanceM - W), d1 = Math.min(this.L, this.distanceM + W);
+    const dd = d1 - d0, dt = this.timeFn(d1) - this.timeFn(d0);
+    if (dd <= 0 || dt <= 0) return linear;
+    return v * (dt / dd) * (this.usable / this.totalT);
+  }
+  decide(speedKmh, actualSec) {
+    if (this.finished || speedKmh < 0.1) return { rate: 1, pause: true, seekTo: null };
+    const err = this.target - actualSec, nominal = this.nominalRate(speedKmh), endGuard = this.D - 0.3;   // video nikoli ne pride do konca (sicer se zavrti na začetek)
+    if (Math.abs(err) > this.thr) {
+      return { rate: Math.min(Math.max(nominal, this.minRate), this.maxRate), pause: false, seekTo: Math.min(this.target, endGuard) };
+    }
+    if (actualSec >= endGuard) return { rate: 1, pause: true, seekTo: null, hold: true };       // zadnja sličica počaka, da GPS pride do cilja
+    const wanted = nominal * (1 + Math.min(Math.max(err / 3, -0.4), 0.4));
+    if (wanted < this.minRate) return { rate: this.minRate, pause: err <= 0, seekTo: null };
+    return { rate: Math.min(Math.max(wanted, this.minRate), this.maxRate), pause: false, seekTo: null };
+  }
+}
+
+// ---------- srčni utrip (standardna Bluetooth storitev) ----------
+function parseHeartRate(u8) {
+  if (!u8 || u8.length < 2) return 0;
+  if (u8[0] & 1) return u8.length >= 3 ? (u8[1] | (u8[2] << 8)) : 0; // 16-bitna vrednost
+  return u8[1];
+}
+
+// ---------- zapis vadbe: povzetek in TCX ----------
+// vzorec: { t: ms (epoch), d: m po poti, v: km/h, hr, lat, lon, ele, kcal }
+function summarize(S) {
+  if (!S || !S.length) return null;
+  const mt = [0];
+  for (let i = 1; i < S.length; i++) {          // čas gibanja: vrzeli (premori) se ne štejejo
+    const dt = (S[i].t - S[i - 1].t) / 1000;
+    mt.push(mt[i - 1] + (dt <= 3 ? dt : 0));
+  }
+  const d0 = S[0].d, dist = S[S.length - 1].d - d0, dur = mt[mt.length - 1];
+  let ascent = 0;
+  for (let i = 1; i < S.length; i++) { const de = S[i].ele - S[i - 1].ele; if (de > 0) ascent += de; }
+  const hrs = S.map((x) => x.hr).filter((h) => h > 0);
+  const ws = S.map((x) => x.w).filter((w) => w > 0);
+  const splits = [];
+  let nextKm = 1000, prevT = 0;
+  for (let i = 1; i < S.length; i++) {
+    while (S[i].d - d0 >= nextKm) {
+      const frac = (d0 + nextKm - S[i - 1].d) / (S[i].d - S[i - 1].d);
+      const tAt = mt[i - 1] + frac * (mt[i] - mt[i - 1]);
+      splits.push({ km: nextKm / 1000, distM: 1000, timeS: tAt - prevT, partial: false });
+      prevT = tAt; nextKm += 1000;
+    }
+  }
+  const rest = dist - (nextKm - 1000);
+  if (rest >= 50) splits.push({ km: nextKm / 1000, distM: rest, timeS: dur - prevT, partial: true });
+  return {
+    durationS: dur, distanceM: dist,
+    avgSpeedKmh: dur > 0 ? dist / dur * 3.6 : 0,
+    maxSpeedKmh: Math.max(...S.map((x) => x.v)),
+    avgHr: hrs.length ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : 0,
+    maxHr: hrs.length ? Math.max(...hrs) : 0,
+    avgW: ws.length ? Math.round(ws.reduce((a, b) => a + b, 0) / ws.length) : 0, maxW: ws.length ? Math.round(Math.max(...ws)) : 0,
+    ascentM: ascent, kcal: Math.round(S[S.length - 1].kcal || 0), splits,
+  };
+}
+
+function toTcx(S) {
+  const sm = summarize(S);
+  const iso = (ms) => new Date(ms).toISOString();
+  const f = (x, n = 1) => (isFinite(x) ? x.toFixed(n) : '0');
+  const d0 = S[0].d;
+  const pts = S.map((x) =>
+    `<Trackpoint><Time>${iso(x.t)}</Time>` +
+    (isFinite(x.lat) && isFinite(x.lon) ? `<Position><LatitudeDegrees>${x.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${x.lon.toFixed(7)}</LongitudeDegrees></Position>` : '') +
+    (isFinite(x.ele) ? `<AltitudeMeters>${f(x.ele)}</AltitudeMeters>` : '') +
+    `<DistanceMeters>${f(x.d - d0)}</DistanceMeters>` +
+    (x.hr > 0 ? `<HeartRateBpm><Value>${Math.round(x.hr)}</Value></HeartRateBpm>` : '') +
+    (x.w > 0 ? `<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Watts>${Math.round(x.w)}</Watts></TPX></Extensions>` : '') +
+    `</Trackpoint>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
+<Activities><Activity Sport="Running"><Id>${iso(S[0].t)}</Id>
+<Lap StartTime="${iso(S[0].t)}"><TotalTimeSeconds>${f(sm.durationS)}</TotalTimeSeconds><DistanceMeters>${f(sm.distanceM)}</DistanceMeters><MaximumSpeed>${f(sm.maxSpeedKmh / 3.6, 2)}</MaximumSpeed><Calories>${sm.kcal}</Calories>` +
+    (sm.avgHr ? `<AverageHeartRateBpm><Value>${sm.avgHr}</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>${sm.maxHr}</Value></MaximumHeartRateBpm>` : '') +
+    `<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod>
+<Track>
+${pts}
+</Track></Lap></Activity></Activities></TrainingCenterDatabase>
+`;
+}
+
+// ---------- virtualni tekmeci ----------
+/** Tekač z enakomernim tempom (sekunde na km). */
+/** Tekač z enakomernim tempom NA RAVNINI. Če je podana pot, na vzponih upočasni (~3 % na vsak 1 % naklona), na spustih malo pospeši (~1,5 % na 1 %). */
+function paceRunner(name, paceSecPerKm, route = null, { terrain = true, wobble = 0, seed = 0 } = {}) {
+  const v = 1000 / paceSecPerKm;                      // m/s na ravnini
+  if (!route || !(route.length > 0) || (!terrain && !(wobble > 0))) return { name, kind: 'pace', distAt: (t) => Math.max(0, t) * v, finishTime: (L) => L / v, paceAt: () => paceSecPerKm };
+  const STEP = 5, N = Math.max(1, Math.ceil(route.length / STEP)), T = [0], fac = [];
+  for (let i = 0; i < N; i++) {
+    const d0 = i * STEP, seg = Math.min(STEP, route.length - d0);
+    const g = terrain ? Math.min(Math.max(route.grade(d0 + seg / 2, 60), -10), 15) : 0, x = d0 + seg / 2;
+    let f = g > 0 ? 1 + 0.03 * g : 1 + 0.015 * g;
+    if (wobble > 0) f *= 1 + wobble * (0.6 * Math.sin(x / 170 + seed) + 0.4 * Math.sin(x / 53 + seed * 2.3));   // naključno nihanje tempa (naključni tekmeci)
+    fac.push(f); T.push(T[i] + seg * f / v);
+  }
+  const distAt = (t) => {
+    if (t <= 0) return 0;
+    if (t >= T[N]) return route.length + (t - T[N]) * v;
+    let lo = 0, hi = N - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (T[mid] <= t) lo = mid; else hi = mid - 1; }
+    return lo * STEP + (Math.min(STEP, route.length - lo * STEP)) * (t - T[lo]) / (T[lo + 1] - T[lo]);
+  };
+  const finishTime = (L) => {
+    if (L >= route.length) return T[N] + (L - route.length) / v;
+    const i = Math.min(Math.floor(L / STEP), N - 1);
+    return T[i] + (L - i * STEP) * fac[i] / v;
+  };
+  const paceAt = (t) => { const d = distAt(t); return d >= route.length ? paceSecPerKm : paceSecPerKm * fac[Math.min(Math.floor(d / STEP), N - 1)]; };
+  return { name, kind: 'pace', distAt, finishTime, paceAt };
+}
+/** Trenutni tempo tekmeca (s/km) ob času t; 0, če stoji. */
+function runnerPace(r, t) {
+  if (r.paceAt) return r.paceAt(t);
+  const t0 = Math.max(t - 3, 0), ms = (r.distAt(t + 3) - r.distAt(t0)) / (t + 3 - t0);
+  return ms > 0.3 ? 1000 / ms : 0;
+}
+
+/** "Duh": ponovi prejšnjo vadbo (vzorci kot pri summarize) glede na čas gibanja. */
+function ghostRunner(name, S, routeLength) {
+  const mt = [0];
+  for (let i = 1; i < S.length; i++) { const dt = (S[i].t - S[i - 1].t) / 1000; mt.push(mt[i - 1] + (dt <= 3 ? dt : 0)); }
+  const v0 = S[0].v > 0 ? S[0].v / 3.6 : 1;
+  const tPre = S[0].d / v0;                           // čas za prvih nekaj metrov pred prvim vzorcem
+  const T = [0, ...mt.map((x) => x + tPre)], D = [0, ...S.map((x) => x.d)];
+  const tEnd = T[T.length - 1], dEnd = D[D.length - 1];
+  const vEnd = Math.max(S[S.length - 1].v / 3.6, 0.5);
+  const finishes = dEnd >= routeLength - Math.max(15, 0.01 * routeLength);
+  const tFinish = finishes ? tEnd + Math.max(0, routeLength - dEnd) / vEnd : Infinity;
+  const distAt = (t) => {
+    if (t <= 0) return 0;
+    if (t >= tEnd) return finishes ? Math.min(routeLength, dEnd + (t - tEnd) * vEnd) : dEnd;
+    let lo = 0, hi = T.length - 2;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (T[mid] <= t) lo = mid; else hi = mid - 1; }
+    const span = T[lo + 1] - T[lo];
+    return D[lo] + (span <= 0 ? 0 : (D[lo + 1] - D[lo]) * (t - T[lo]) / span);
+  };
+  return { name, kind: 'ghost', distAt, finishTime: () => tFinish };
+}
+
+/** Razvrstitev v trenutku t: jaz in tekmeci po prevoženi razdalji. */
+function raceStandings(myDist, myName, runners, t, L) {
+  const rows = [{ name: myName, dist: Math.min(L, myDist), me: true }];
+  for (const r of runners) rows.push({ name: r.name, dist: Math.min(L, r.distAt(t)), me: false });
+  rows.sort((a, b) => b.dist - a.dist);
+  return rows.map((r, i) => ({ ...r, place: i + 1, gap: r.dist - Math.min(L, myDist) }));
+}
+
+/** Mesto ob mojem cilju: koliko tekmecev je bilo v cilju prej. */
+function placement(myFinishT, runners, L) {
+  const before = runners.filter((r) => r.finishTime(L) < myFinishT).length;
+  return { place: before + 1, total: runners.length + 1 };
+}
+
+// ---------- znamenitosti in moč ----------
+/** Ocena moči pri teku (W): ~1,04 W na kg za vsak m/s po ravnem + delo proti klancu. To je ocena, ne meritev. */
+function runningPowerW(speedKmh, gradePct, massKg) {
+  const v = speedKmh / 3.6;
+  if (!(v > 0.3) || !(massKg > 0)) return 0;
+  return massKg * v * 1.04 + massKg * 9.81 * v * Math.max(gradePct, 0) / 100;
+}
+
+/** Smer (°) od a do b, 0 = sever, v smeri urnega kazalca. */
+function bearing(a, b) { const k = Math.cos((a.lat + b.lat) / 2 * Math.PI / 180); return Math.atan2((b.lon - a.lon) * k, b.lat - a.lat) * 180 / Math.PI; }
+
+/** Dogodki na poti: hribi, spusti (strm odsek) in ostri zavoji; urejeni po razdalji. */
+function routeEvents(route) {
+  const L = route.length, STEP = 10, n = Math.floor(L / STEP), ev = [];
+  const g = (i) => route.grade(i * STEP, 50);
+  for (let i = 0; i <= n;) {
+    const gi = g(i), kind = gi >= 4 ? 'climb' : gi <= -4 ? 'descent' : null;
+    if (!kind) { i++; continue; }
+    let j = i;
+    while (j <= n && (kind === 'climb' ? g(j) >= 2.5 : g(j) <= -2.5)) j++;      // histereza: konec, ko naklon popusti
+    const d0 = i * STEP, d1 = Math.min(j * STEP, L), gain = route.elev(d1) - route.elev(d0);
+    if (d1 - d0 >= 80 && Math.abs(gain) >= 5) ev.push({ kind, d: d0, end: d1, len: d1 - d0, gain, avg: gain / (d1 - d0) * 100 });
+    i = j + 1;
+  }
+  let group = [];
+  const flush = () => {
+    if (!group.length) return;
+    const best = group.reduce((a, b) => (Math.abs(b.diff) > Math.abs(a.diff) ? b : a));
+    ev.push({ kind: 'turn', d: best.d, end: best.d, dir: best.diff > 0 ? 'right' : 'left', angle: Math.round(Math.abs(best.diff)) });
+    group = [];
+  };
+  for (let d = 3 * STEP; d <= L - 3 * STEP; d += STEP) {                       // ostri zavoji: sprememba smeri ≥ 55° na 60 m
+    const a = route.pos(d - 30), b = route.pos(d), c = route.pos(d + 30);
+    let diff = bearing(b, c) - bearing(a, b);
+    while (diff > 180) diff -= 360; while (diff < -180) diff += 360;
+    if (Math.abs(diff) >= 55) { if (group.length && d - group[group.length - 1].d > 20) flush(); group.push({ d, diff }); }
+  }
+  flush();
+  return ev.sort((a, b) => a.d - b.d);
+}
+
+const roundTo = (x, s) => Math.max(0, Math.round(x / s) * s);
+/** Besedila namigov za razdaljo d: { terrain, turn } (null, če ni ničesar blizu). */
+function terrainHints(events, d) {
+  let terrain = null, turn = null;
+  for (const e of events) {
+    if (e.kind === 'turn') {
+      const ahead = e.d - d;
+      if (!turn && ahead > -5 && ahead <= 100) turn = `${e.dir === 'left' ? '↰ Zavoj levo' : '↱ Zavoj desno'} ${ahead <= 5 ? 'zdaj' : 'čez ' + roundTo(ahead, 10) + ' m'}`;
+      continue;
+    }
+    if (terrain) continue;
+    const name = e.kind === 'climb' ? '▲ Hrib' : '▼ Spust', sign = e.gain >= 0 ? '+' : '−';
+    const info = `${sign}${Math.round(Math.abs(e.gain))} m, ${Math.abs(e.avg).toFixed(0)} %`;
+    if (d >= e.d && d < e.end) terrain = `${name}: še ${roundTo(e.end - d, 10)} m (${info})`;
+    else if (e.d > d && e.d - d <= 150) terrain = `${name} ${e.d - d < 5 ? 'se začne zdaj' : 'čez ' + roundTo(e.d - d, 10) + ' m'} · ${Math.round(e.len)} m, ${info}`;
+  }
+  return { terrain, turn };
+}
+
+/** Najbližji tekmec v dosegu (m): { name, gap } (gap > 0 = pred menoj) ali null. */
+function nearbyRunner(others, me, range = 60) {
+  let best = null;
+  for (const o of others) {
+    const gap = o.dist - me;
+    if (Math.abs(gap) <= range && (!best || Math.abs(gap) < Math.abs(best.gap))) best = { name: o.name, gap };
+  }
+  return best;
+}
+function runnerText(nr) {
+  const a = roundTo(Math.abs(nr.gap), 5);
+  return a < 5 ? `${nr.name} je tik ob tebi` : `${nr.name} je ${a} m ${nr.gap > 0 ? 'pred' : 'za'} mano`;
+}
+
+/** Kje v prizoru videa je duhec tekmeca (deleži višine zaslona); gap > 0 = pred menoj. null = za mano ali predaleč. */
+function ghostView(gap) {
+  if (!(gap >= 0) || gap > 80) return null;
+  const k = 12 / (gap + 12);                                     // perspektiva: bližje = večji in nižje
+  return { side: 'front', h: 0.34 * k, feet: 0.42 + 0.34 * k, alpha: 0.5 + 0.4 * k };
+}
+
+/** Naklon, ki ga pošljemo stezi: ravnina na poti = flatPct na stezi (npr. 1 %, ker na stezi ni zračnega upora). */
+function treadmillIncline(routeGradePct, flatPct = 1) { return Math.max(0, routeGradePct + flatPct); }
+
+/** Slovenski izgovor trajanja: "5 minut 12 sekund" (pravilni sklon: 1 minuta, 2 minuti, 3–4 minute, 5+ minut). */
+function spokenDuration(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60), r = sec % 60;
+  const form = (n, w) => { const k = n % 100; return `${n} ${k === 1 ? w[0] : k === 2 ? w[1] : k === 3 || k === 4 ? w[2] : w[3]}`; };
+  const parts = [];
+  if (m > 0) parts.push(form(m, ['minuta', 'minuti', 'minute', 'minut']));
+  if (r > 0 || m === 0) parts.push(form(r, ['sekunda', 'sekundi', 'sekunde', 'sekund']));
+  return parts.join(' ');
+}
+
+/** Glasovni klic po kilometru: tempo (čas za ta kilometer), utrip, mesto v dirki. */
+function kmAnnouncement({ km, splitS, hr = 0, place = 0, total = 0 }) {
+  let t = `Kilometer ${km}. Čas ${spokenDuration(splitS)}.`;
+  if (hr > 0) t += ` Utrip ${Math.round(hr)}.`;
+  if (total > 1) t += ` Mesto ${place} od ${total}.`;
+  return { text: t, short: `${km}. km · ${Math.floor(splitS / 60)}:${String(Math.round(splitS % 60)).padStart(2, '0')}/km${hr > 0 ? ' · ' + Math.round(hr) + ' bpm' : ''}${total > 1 ? ' · ' + place + '. mesto' : ''}` };
+}
+
+/** Mercatorjeva projekcija: slikovne točke (256 px ploščice) pri povečavi z. */
+function mercatorPx(lat, lon, z) {
+  const n = 256 * 2 ** z, s = Math.sin(Math.min(Math.max(lat, -85.0511), 85.0511) * Math.PI / 180);
+  return { x: (lon + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n };
+}
+
+// ---------------------------------------------------------------- programi (intervali), cilji, avto-premor
+const mmss = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(r).padStart(2, '0'); };
+const numSl = (x, d = 1) => String(+x.toFixed(d)).replace('.', ',');
+
+/** Program: "10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi)". Trajanje: m:ss, 5min, 90s, 400m, 1km. Hitrost: 12 (km/h) ali tempo 5:00/km. */
+function parseProgram(text) {
+  let src = String(text || '').trim();
+  if (!src) return { error: 'Program je prazen.' };
+  const re = /(\d+)\s*[x×]\s*\(([^()]*)\)/;
+  for (let g = 0; re.test(src) && g < 30; g++) src = src.replace(re, (_, n, inner) => Array(Math.min(Math.max(+n, 1), 100)).fill(inner).join(';'));
+  if (/[()]/.test(src)) return { error: 'Oklepaji niso pravilni (podprta je ena raven: 6x(…)).' };
+  const segments = [];
+  for (const raw of src.split(/[;\n]+/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = /^(\d+:\d{2}|\d+(?:[.,]\d+)?\s*(?:min|km|s|m))\s+(\d+:\d{2}\s*\/\s*km|\d+(?:[.,]\d+)?)(?:\s*km\/h)?(?:\s+(.+))?$/i.exec(line);
+    if (!m) return { error: `Ne razumem vrstice »${line}« (primer: 2:00 12 Hitro).` };
+    const d = m[1].toLowerCase().replace(/\s+/g, '');
+    let kind = 'time', amount;
+    if (d.includes(':')) { const [a, b] = d.split(':'); amount = +a * 60 + +b; }
+    else { const num = parseFloat(d.replace(',', '.')), u = d.replace(/[\d.,]/g, '');
+      if (u === 'min') amount = num * 60; else if (u === 's') amount = num; else { kind = 'dist'; amount = u === 'km' ? num * 1000 : num; } }
+    let speed;
+    if (m[2].includes(':')) { const [a, b] = m[2].replace(/\s|\/km/gi, '').split(':'); speed = 3600 / (+a * 60 + +b); }
+    else speed = parseFloat(m[2].replace(',', '.'));
+    if (!(amount > 0)) return { error: `Trajanje mora biti večje od 0 (»${line}«).` };
+    if (!(speed >= 2 && speed <= 25)) return { error: `Hitrost mora biti med 2 in 25 km/h (»${line}«).` };
+    segments.push({ kind, amount, speedKmh: Math.round(speed * 10) / 10, name: (m[3] || '').trim() || `Odsek ${segments.length + 1}` });
+    if (segments.length > 300) return { error: 'Preveč odsekov (največ 300).' };
+  }
+  if (!segments.length) return { error: 'Program je prazen.' };
+  const timeS = segments.filter((x) => x.kind === 'time').reduce((a, x) => a + x.amount, 0);
+  const distM = segments.filter((x) => x.kind === 'dist').reduce((a, x) => a + x.amount, 0);
+  return { segments, timeS, distM, mixed: timeS > 0 && distM > 0 };
+}
+
+/** Napredovanje po programu (samo ko steza teče). */
+class ProgramRunner {
+  constructor(segments) { this.segs = segments; this.i = 0; this.prog = 0; this.done = !segments.length; }
+  get seg() { return this.done ? null : this.segs[this.i]; }
+  get next() { return !this.done && this.i + 1 < this.segs.length ? this.segs[this.i + 1] : null; }
+  get remaining() { const s = this.seg; return s ? Math.max(s.amount - this.prog, 0) : 0; }
+  get frac() { const s = this.seg; return s ? Math.min(this.prog / s.amount, 1) : 1; }
+  /** Vrne true, če se je odsek zamenjal ali program končal. */
+  step(dtS, dDistM) {
+    if (this.done) return false;
+    const s = this.seg; this.prog += s.kind === 'time' ? dtS : dDistM;
+    if (this.prog < s.amount - 1e-9) return false;
+    this.i++; this.prog = 0; if (this.i >= this.segs.length) this.done = true;
+    return true;
+  }
+}
+
+/** Hitrost za naslednji ukaz: počasen, varen prehod proti ciljni hitrosti (največ +1 / −1,5 km/h na ukaz). */
+function rampSpeed(cur, target, maxUp = 1, maxDown = 1.5) {
+  const d = Math.min(Math.max(target - cur, -maxDown), maxUp);
+  return Math.round((cur + d) * 10) / 10;
+}
+
+function segmentAnnouncement(seg, next) {
+  if (!seg) return { text: 'Program je končan.', short: '✓ Program končan' };
+  const amt = seg.kind === 'time' ? spokenDuration(seg.amount) : (seg.amount >= 1000 ? numSl(seg.amount / 1000, 2) + ' kilometra' : Math.round(seg.amount) + ' metrov');
+  const shortAmt = seg.kind === 'time' ? mmss(seg.amount) : (seg.amount >= 1000 ? numSl(seg.amount / 1000, 2) + ' km' : Math.round(seg.amount) + ' m');
+  let text = `${seg.name}. ${amt}, ${numSl(seg.speedKmh)} kilometrov na uro.`;
+  if (next) text += ` Nato ${next.name}.`;
+  return { text, short: `▶ ${seg.name} · ${numSl(seg.speedKmh)} km/h · ${shortAmt}` };
+}
+
+/** "30:00" / "1:05:00" / "30" (minute) → sekunde; sicer null. */
+function parseGoalTime(str) {
+  const t = String(str || '').trim(); if (!t) return null;
+  const p = t.split(':'); if (p.some((x) => !/^\d+$/.test(x)) || p.length > 3) return null;
+  const n = p.map(Number); const sec = p.length === 1 ? n[0] * 60 : p.length === 2 ? n[0] * 60 + n[1] : n[0] * 3600 + n[1] * 60 + n[2];
+  return sec > 0 ? sec : null;
+}
+
+/** Stanje cilja: kind 'dist' (value km, neobvezen timeS = ciljni čas) ali 'time' (value minut). */
+function goalStatus(goal, elapsedS, distM) {
+  if (!goal || !(goal.value > 0) || (goal.kind !== 'dist' && goal.kind !== 'time')) return null;
+  if (goal.kind === 'dist') {
+    const target = goal.value * 1000, frac = Math.min(distM / target, 1), remaining = Math.max(target - distM, 0), done = distM >= target;
+    const projectedS = distM > 20 && elapsedS > 5 ? elapsedS * target / distM : null;
+    const deltaS = goal.timeS > 0 ? goal.timeS * frac - elapsedS : null;          // + = pred načrtom
+    let text = `Cilj ${numSl(goal.value, 2)} km · še ${numSl(remaining / 1000, 2)} km`;
+    if (deltaS !== null && elapsedS > 10) text += ` · ${deltaS >= 0 ? '+' : '−'}${mmss(Math.abs(deltaS))} ${deltaS >= 0 ? 'pred' : 'za'} načrtom`;
+    else if (projectedS) text += ` · napoved ${mmss(projectedS)}`;
+    return { kind: 'dist', frac, remaining, done, projectedS, deltaS, text };
+  }
+  const target = goal.value * 60, frac = Math.min(elapsedS / target, 1), remaining = Math.max(target - elapsedS, 0), done = elapsedS >= target;
+  const projectedDistM = elapsedS > 5 && distM > 20 ? distM * target / elapsedS : null;
+  return { kind: 'time', frac, remaining, done, projectedDistM, deltaS: null,
+           text: `Cilj ${numSl(goal.value, 0)} min · še ${mmss(remaining)}${projectedDistM ? ` · napoved ${numSl(projectedDistM / 1000, 2)} km` : ''}` };
+}
+
+/** Samodejni premor: steza stoji vsaj holdS po tem, ko je že tekla → 'pause'; spet teče → 'resume'. */
+class PauseDetector {
+  constructor(holdS = 2) { this.holdS = holdS; this.started = false; this.paused = false; this.stillS = 0; }
+  update(v, dtS) {
+    let ev = null;
+    if (v >= 0.1) { this.started = true; this.stillS = 0; if (this.paused) { this.paused = false; ev = 'resume'; } }
+    else if (this.started) { this.stillS += dtS; if (!this.paused && this.stillS >= this.holdS) { this.paused = true; ev = 'pause'; } }
+    return ev;
+  }
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { runnerPace, parseProgram, ProgramRunner, rampSpeed, segmentAnnouncement, parseGoalTime, goalStatus, PauseDetector, mmss, treadmillIncline, spokenDuration, kmAnnouncement, ghostView, routeEvents, terrainHints, nearbyRunner, runnerText, mercatorPx, runningPowerW, paceRunner, ghostRunner, raceStandings, placement, parseHeartRate, summarize, toTcx, checksum, chunksOf, noOpCmd, stopCmd, speedInclineCmd, fanCmd, displayCmd, initSequence,
+                     parseStatus, PacketAssembler, makeRoute, RouteSync, hex, haversine };
+}
+</script>
+
+<!-- ====================================================================
+     POVEZAVA: Web Bluetooth (prava steza) in simulacija
+     ==================================================================== -->
+<script id="link">
+'use strict';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+class DomyosLink {
+  constructor(device, { maxIncline = 10, onStatus, onMessage, getHr = () => 0 }) {
+    this.device = device; this.maxIncline = maxIncline;
+    this.onStatus = onStatus; this.onMessage = onMessage; this.getHr = getHr;
+    this.asm = new PacketAssembler();
+    this.tail = Promise.resolve(); this.pending = 0; this.ackResolve = null;
+    this.connected = false; this.initDone = false; this.disposed = false; this.reconnecting = false; this.tick = 0;
+    this.last = null; this.lastSpeed = 0; this.lastIncline = 0;
+    this.wantIncline = null; this.wantSpeed = null; this.lastSpeedSent = 0; this.lastInclineSent = 0; this.lastButton = {};
+    this.elapsedMs = 0; this.runSince = null; this.odoKm = 0; this.lastStatusAt = performance.now();
+  }
+
+  async connect() {
+    this.onMessage('Povezujem …');
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnected());
+    await this.attach();
+    if (this.disposed) { try { this.device.gatt.disconnect(); } catch (_) {} return; }   // medtem preklicano
+    this.timer = setInterval(() => this.poll(), 200);
+  }
+
+  /** Povezava GATT, obvestila in začetno zaporedje (tudi po ponovni povezavi). */
+  async attach() {
+    const server = await this.device.gatt.connect();
+    const svc = await server.getPrimaryService(UART_SERVICE);
+    this.w = await svc.getCharacteristic(WRITE_CHAR);
+    this.n = await svc.getCharacteristic(NOTIFY_CHAR);
+    this.n.addEventListener('characteristicvaluechanged', (e) => {
+      const v = e.target.value;
+      this.onData(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    });
+    await this.n.startNotifications();
+    this.asm = new PacketAssembler();
+    this.ackResolve = null;
+    this.connected = true;
+    this.onMessage('Povezano');
+    initSequence().forEach((c) => this.enqueue(c));   // brez zagona traku
+    this.initDone = true;
+  }
+
+  onDisconnected() {
+    if (this.disposed) return;
+    this.connected = false; this.initDone = false;
+    this.reconnect();
+  }
+
+  async reconnect() {
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    for (let i = 1; i <= 40 && !this.disposed; i++) {
+      this.onMessage(`Povezava prekinjena, poskušam znova (${i}) …`);
+      await sleep(Math.min(1000 * i, 5000));
+      if (this.disposed) break;
+      try { await this.attach(); this.onMessage('Ponovno povezano'); this.reconnecting = false; return; } catch (_) { /* naslednji poskus */ }
+    }
+    this.reconnecting = false;
+    if (!this.disposed) this.onMessage('Povezave ni mogoče obnoviti. Uporabi tipko Stop na konzoli.');
+  }
+
+  requestIncline(pct) { this.wantIncline = Math.round(Math.min(Math.max(pct, 0), this.maxIncline) * 2) / 2; }
+  get cmdIntervalS() { return 1.5; }
+  requestSpeed(kmh) { this.wantSpeed = Math.round(Math.min(Math.max(kmh, 0.5), 25) * 10) / 10; }
+  clearSpeed() { this.wantSpeed = null; }
+
+  async stop() {
+    if (!this.connected) { this.onMessage('NI POVEZAVE: ukaza za ustavitev ni mogoče poslati. Uporabi tipko Stop na konzoli!'); return; }
+    this.enqueue(stopCmd()); await this.tail;
+  }
+
+  enqueue(c) {
+    this.pending++;
+    this.tail = this.tail.then(() => this.sendNow(c))
+      .catch((e) => { if (!this.disposed) this.onMessage('Napaka pri pisanju: ' + e); })
+      .finally(() => { this.pending--; });
+  }
+
+  async sendNow(c) {
+    for (const p of chunksOf(c.bytes)) {
+      if (!this.connected) return;
+      let ack = null;
+      if (p.wait) ack = new Promise((res) => { this.ackResolve = res; });
+      await (this.w.writeValueWithResponse ? this.w.writeValueWithResponse(p.data) : this.w.writeValue(p.data));
+      if (ack) {
+        await Promise.race([ack, new Promise((r) => setTimeout(r, 300))]); // QZ: največ 300 ms
+        this.ackResolve = null;
+      }
+    }
+  }
+
+  poll() {
+    if (!this.initDone || this.asm.incomplete || this.pending > 2) return;
+    this.tick++;
+    const st = this.last, now = performance.now();
+    if (this.wantSpeed !== null && st && st.speedKmh > 0 && Math.abs(this.wantSpeed - st.speedKmh) >= 0.09 && now - this.lastSpeedSent >= 1500) {
+      this.lastSpeedSent = now;                                       // program nastavlja hitrost (UI jo že omeji in zglajuje)
+      this.enqueue(speedInclineCmd(this.wantSpeed, this.wantIncline !== null ? this.wantIncline : st.inclinePct));
+      return;
+    }
+    if (this.wantIncline !== null && st && st.speedKmh > 0 &&
+        Math.abs(this.wantIncline - st.inclinePct) >= 0.25 && now - this.lastInclineSent >= 3000) {
+      this.lastInclineSent = now;
+      this.enqueue(speedInclineCmd(this.wantSpeed !== null ? this.wantSpeed : st.speedKmh, this.wantIncline)); // ponovi tudi trenutno hitrost
+      return;
+    }
+    if (this.tick % 5 === 0 && st) {
+      const elapsed = this.elapsedMs + (this.runSince ? now - this.runSince : 0);
+      this.enqueue(displayCmd({ elapsedSeconds: Math.floor(elapsed / 1000), distanceKm: this.odoKm, kcal: st.kcal,
+                                heartRate: this.getHr() || st.heartRate, inclinePct: st.inclinePct, speedKmh: st.speedKmh }));
+    } else {
+      this.enqueue(noOpCmd());
+    }
+  }
+
+  onData(value) {
+    const r = this.asm.add(value);
+    if (r.ack && this.ackResolve) this.ackResolve();
+    if (!r.status) return;
+    const st = parseStatus(r.status);
+    if (!st) return;
+    const now = performance.now(), dt = (now - this.lastStatusAt) / 1000;
+    this.lastStatusAt = now;
+    if (st.speedKmh > 0) {
+      this.lastSpeed = st.speedKmh; this.lastIncline = st.inclinePct;
+      if (this.runSince === null) this.runSince = now;
+      if (this.last && dt < 5) this.odoKm += st.speedKmh / 3600 * dt;
+    } else if (this.runSince !== null) {
+      this.elapsedMs += now - this.runSince; this.runSince = null;
+    }
+    this.last = st;
+    this.handleButton(st.button);
+    this.onStatus(st);
+  }
+
+  handleButton(code) {
+    if (code !== BTN_START && code !== BTN_STOP) return;
+    const now = performance.now();
+    if (this.lastButton[code] && now - this.lastButton[code] < 2000) return; // debounce
+    this.lastButton[code] = now;
+    if (code === BTN_START) {
+      this.onMessage('Tipka Start');
+      if (this.lastSpeed === 0) this.lastSpeed = 0.5;
+      initSequence({ startTape: true, lastSpeedKmh: this.lastSpeed, lastInclinePct: this.lastIncline })
+        .forEach((c) => this.enqueue(c));
+    } else {
+      this.onMessage('Tipka Stop');
+      this.enqueue(stopCmd());
+    }
+  }
+
+  async dispose() {
+    this.disposed = true;
+    clearInterval(this.timer);
+    this.connected = false;
+    try { this.device.gatt.disconnect(); } catch (_) {}
+  }
+}
+
+/** Zunanji merilnik srčnega utripa (standardna storitev heart_rate). */
+class HrLink {
+  constructor(device, { onHr, onMessage }) { this.device = device; this.onHr = onHr; this.onMessage = onMessage; this.disposed = false; }
+  async connect() {
+    this.device.addEventListener('gattserverdisconnected', () => { if (!this.disposed) this.reconnect(); });
+    await this.attach();
+  }
+  async attach() {
+    const server = await this.device.gatt.connect();
+    const svc = await server.getPrimaryService('heart_rate');
+    const ch = await svc.getCharacteristic('heart_rate_measurement');
+    ch.addEventListener('characteristicvaluechanged', (e) => {
+      const v = e.target.value;
+      this.onHr(parseHeartRate(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)));
+    });
+    await ch.startNotifications();
+    this.onMessage('povezano');
+  }
+  async reconnect() {
+    for (let i = 1; i <= 40 && !this.disposed; i++) {
+      this.onMessage(`prekinjeno, poskušam znova (${i}) …`);
+      await sleep(Math.min(1000 * i, 5000));
+      try { await this.attach(); return; } catch (_) { /* naslednji poskus */ }
+    }
+  }
+  dispose() { this.disposed = true; try { this.device.gatt.disconnect(); } catch (_) {} }
+}
+
+class SimLink {
+  constructor({ onStatus, onMessage }) {
+    this.onStatus = onStatus; this.speed = 8; this.incline = 0; this.dist = 0; this.kcal = 0;
+    onMessage('Simulirana steza (↑ ↓ spremenita hitrost)');
+    this.timer = setInterval(() => this.emit(), 500);
+    setTimeout(() => this.emit(), 0);
+    this.key = (e) => {
+      if (e.key === 'ArrowUp') this.setSpeed(this.speed + 0.5);
+      if (e.key === 'ArrowDown') this.setSpeed(this.speed - 0.5);
+    };
+    document.addEventListener('keydown', this.key);
+  }
+  setSpeed(v) { this.speed = Math.min(Math.max(v, 0), 20); this.emit(); }
+  requestIncline(p) { this.incline = Math.round(Math.min(Math.max(p, 0), 15) * 2) / 2; }
+  get cmdIntervalS() { return 0.25; }
+  requestSpeed(v) { this.setSpeed(v); }
+  clearSpeed() {}
+  emit() {
+    this.dist += this.speed / 3600 * 0.5; this.kcal += this.speed * 0.02;
+    this.onStatus({ speedKmh: this.speed, inclinePct: this.incline, kcal: this.kcal, distanceKm: this.dist,
+                    heartRate: this.speed > 0 ? 100 + Math.round(this.speed * 4) : 0, fanLevel: 0, button: 0 });
+  }
+  async stop() { this.speed = 0; this.emit(); }
+  async dispose() { clearInterval(this.timer); document.removeEventListener('keydown', this.key); }
+}
+</script>
+
+<!-- ====================================================================
+     UI
+     ==================================================================== -->
+<script id="ui">
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ic = (n, c = '') => `<svg class="i${c ? ' ' + c : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const fx = (x, d = 1) => (isFinite(x) ? x : 0).toFixed(d).replace('.', ',');           // slovenska decimalna vejica
+const COLORS = ['#4fc3f7', '#ba68c8', '#81c784', '#f06292', '#ffd54f', '#a1887f'];
+const state = { video: { file: null, handle: null }, gpx: { file: null, handle: null }, route: null, routeId: null,
+                device: null, link: null, ctl: null, samples: [], wake: null, tcxUrl: null, race: null,
+                hr: { link: null, value: 0, at: 0 }, opps: [], workouts: [] };
+
+/** Utrip z zunanjega merilnika, če je svež (< 5 s), sicer vrednost steze. */
+const extHr = () => (performance.now() - state.hr.at < 5000 && state.hr.value > 0 ? state.hr.value : 0);
+const fmtDur = (s) => {
+  const p = (n) => String(n).padStart(2, '0'); s = Math.round(s);
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}` : `${p(Math.floor(s / 60))}:${p(s % 60)}`;
+};
+const fmtPaceKmh = (kmh) => { if (kmh < 0.5) return '--:--'; const t = Math.round(3600 / kmh); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const fmtPaceSec = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+const fmtDate = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+function msg(text, err = false) { $('msg').textContent = text; $('msg').className = err ? 'err' : ''; }
+
+// ============================================================ IndexedDB (poti, zgodovina)
+const DB = {
+  db: null,
+  async open() {
+    if (this.db) return this.db;
+    this.db = await new Promise((res, rej) => {
+      const r = indexedDB.open('domyos-trail', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('routes', { keyPath: 'key' }); r.result.createObjectStore('workouts', { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return this.db;
+  },
+  async tx(store, mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const t = db.transaction(store, mode); const req = fn(t.objectStore(store));
+      t.oncomplete = () => res(req ? req.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  put: (store, v) => DB.tx(store, 'readwrite', (s) => s.put(v)),
+  del: (store, k) => DB.tx(store, 'readwrite', (s) => s.delete(k)),
+  getAll: (store) => DB.tx(store, 'readonly', (s) => s.getAll()),
+};
+
+// ============================================================ nastavitve (localStorage)
+const SKEY = 'domyos-trail:settings';
+function saveSettings() {
+  try {
+    localStorage.setItem(SKEY, JSON.stringify({
+      maxIncline: +$('maxIncline').value, simulate: $('simulate').checked, showAll: $('showAll').checked,
+      useTime: $('useTime').checked, weight: +$('weight').value || 75, tvMode: $('tvMode').checked, light: $('lightMode').checked, flatIncline: +$('flatIncline').value, voiceKm: $('voiceKm').checked, oppTerrain: $('oppTerrain').checked, showGhost: $('showGhost').checked, showHints: $('showHints').checked, voice: $('voice').checked, tileUrl: $('tileUrl').value.trim(), rndCount: $('rndCount').value, rndFrom: $('rndFrom').value, rndTo: $('rndTo').value, offset: +$('offset').value || 0,
+      stopRate: +$('stopRate').value || 1, progSel: $('progSel').value, progText: $('progText').value, progAuto: $('progAuto').checked, progMax: +$('progMax').value || 14, voiceProg: $('voiceProg').checked,
+      hud: Object.fromEntries(HUD_IDS.map((id) => [id, +$('hud' + id).value])),
+      goalKind: $('goalKind').value, goalValue: +$('goalValue').value || 5, goalTime: $('goalTime').value,
+      pace: state.opps.filter((o) => o.kind === 'pace').map((o) => ({ name: o.name, paceSec: o.paceSec, wobble: o.wobble || 0, seed: o.seed || 0 })),
+    }));
+  } catch (_) {}
+}
+function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (_) {}
+  if (s.maxIncline !== undefined) { $('maxIncline').value = s.maxIncline; $('maxInclineVal').textContent = s.maxIncline + ' %'; }
+  if (s.simulate !== undefined) $('simulate').checked = !!s.simulate;
+  if (s.showAll !== undefined) $('showAll').checked = !!s.showAll;
+  if (s.useTime !== undefined) $('useTime').checked = !!s.useTime;
+  if (s.weight !== undefined) $('weight').value = s.weight;
+  if (s.tvMode !== undefined) $('tvMode').checked = !!s.tvMode;
+  $('lightMode').checked = s.light !== undefined ? !!s.light : !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
+  applyTheme();
+  if (s.flatIncline !== undefined) $('flatIncline').value = s.flatIncline;
+  if (s.oppTerrain !== undefined) $('oppTerrain').checked = !!s.oppTerrain;
+  if (s.voiceKm !== undefined) $('voiceKm').checked = !!s.voiceKm;
+  if (s.showGhost !== undefined) $('showGhost').checked = !!s.showGhost;
+  if (s.showHints !== undefined) $('showHints').checked = !!s.showHints;
+  if (s.voice !== undefined) $('voice').checked = !!s.voice;
+  if (s.rndCount && $('rndCount').querySelector(`option[value="${s.rndCount}"]`)) $('rndCount').value = s.rndCount;
+  if (s.tileUrl !== undefined) $('tileUrl').value = s.tileUrl;
+  if (s.rndFrom !== undefined) $('rndFrom').value = s.rndFrom;
+  if (s.rndTo !== undefined) $('rndTo').value = s.rndTo;
+  if (s.offset !== undefined) $('offset').value = s.offset;
+  if (s.progSel && PRESETS.some((x) => x.id === s.progSel)) $('progSel').value = s.progSel;
+  if (s.progText !== undefined) $('progText').value = s.progText;
+  else { const pr = PRESETS.find((x) => x.id === $('progSel').value); if (pr && pr.text) $('progText').value = pr.text; }
+  if (s.stopRate !== undefined) $('stopRate').value = s.stopRate;
+  if (s.progAuto !== undefined) $('progAuto').checked = !!s.progAuto;
+  if (s.progMax !== undefined) $('progMax').value = s.progMax;
+  if (s.voiceProg !== undefined) $('voiceProg').checked = !!s.voiceProg;
+  if (s.goalKind && ['none', 'dist', 'time'].includes(s.goalKind)) $('goalKind').value = s.goalKind;
+  if (s.goalValue !== undefined) $('goalValue').value = s.goalValue;
+  if (s.goalTime !== undefined) $('goalTime').value = s.goalTime;
+  if (s.hud) for (const id of HUD_IDS) if (s.hud[id] !== undefined) $('hud' + id).value = s.hud[id];
+  applyHud(); updateGoalUi(); updateProgMsg();
+  (s.pace || []).forEach((p) => state.opps.push({ id: Math.random(), kind: 'pace', name: p.name, paceSec: p.paceSec, wobble: p.wobble || 0, seed: p.seed || 0, color: nextColor() }));
+}
+['maxIncline', 'offset', 'useTime', 'rndCount', 'rndFrom', 'rndTo', 'weight', 'tvMode', 'flatIncline', 'voiceKm', 'oppTerrain', 'showGhost', 'showHints', 'voice', 'simulate', 'showAll', 'progAuto', 'progMax', 'voiceProg', 'stopRate', 'goalValue', 'goalTime'].forEach((id) => $(id).addEventListener('change', saveSettings));
+$('maxIncline').oninput = (e) => { $('maxInclineVal').textContent = e.target.value + ' %'; };
+
+function applyTheme() { document.documentElement.classList.toggle('light', $('lightMode').checked); }
+$('lightMode').addEventListener('change', () => { applyTheme(); saveSettings(); });
+function refresh() {
+  const sim = $('simulate').checked;
+  $('bleBox').hidden = sim;
+  const missing = [];
+  if (!state.video.file) missing.push('video');
+  if (!state.route) missing.push('veljaven GPX');
+  if (!sim && !state.device) missing.push('steza (Poišči in poveži stezo)');
+  const ready = missing.length === 0, wasReady = !$('startBtn').disabled;
+  $('startBtn').disabled = !ready;
+  if (ready && !wasReady && !state.ctl && isTv() && $('fieldEd').hidden && $('exitAsk').hidden)   // daljinec: ko je vse pripravljeno, skoči na Začni
+    setTimeout(() => $('startBtn').focus({ focusVisible: true }), 80);
+  const chip = (ok, label) => `<span class="chip${ok ? ' ok' : ''}">${ic(ok ? 'check' : 'plus')}${esc(label)}</span>`;
+  $('chips').innerHTML = chip(!!state.video.file, 'Video') +
+    chip(!!state.route, state.route ? 'Pot ' + fx(state.route.length / 1000, 2) + ' km' : 'GPX pot') +
+    chip(sim || !!state.device, sim ? 'Simulacija' : state.device ? (state.device.name || 'Steza') : 'Steza');
+  if (!ready) { $('need').textContent = 'Izberi še: ' + missing.map((m) => m.replace(/ \(.*\)/, '')).join(', '); return; }
+  const parts = [], st = routeStats(state.route);
+  parts.push('↑' + Math.round(st.up) + ' m');
+  if (state.opps.length) parts.push(state.opps.length + (state.opps.length === 1 ? ' tekmec' : state.opps.length === 2 ? ' tekmeca' : state.opps.length <= 4 ? ' tekmeci' : ' tekmecev'));
+  const pt = $('progTag') && $('progTag').classList.contains('req') ? $('progTag').textContent : '';
+  if (pt) parts.push(pt);
+  $('need').textContent = 'Pripravljeno · ' + parts.join(' · ');
+}
+$('simulate').addEventListener('change', () => {
+  if ($('simulate').checked) { state.startSeq = (state.startSeq || 0) + 1; msg(''); }   // simulacija: pozabi napako steze in prekini morebitno čakanje na povezavo
+  refresh();
+});
+document.addEventListener('click', (e) => {                                   // gumb ? pokaže ali skrije razlago
+  const b = e.target.closest && e.target.closest('button.qb'); if (!b) return;
+  const box = b.closest('.field, .row, .hh'); if (box) (box.classList.contains('row') && box.parentElement.classList.contains('hh') ? box.parentElement : box).classList.toggle('showhelp');
+});
+/** Napaka ob polju (rdeč rob in kratko besedilo pod vrstico); izgine ob popravku. */
+function fieldErr(els, text) {
+  els = [].concat(els); els.forEach((el) => el.classList.add('invalid'));
+  const row = els[0].closest('.row, .field') || els[0];
+  let n = row.nextElementSibling; if (!n || !n.classList.contains('ferr')) { n = document.createElement('div'); n.className = 'ferr'; row.after(n); }
+  n.textContent = text;
+  const clear = () => { els.forEach((el) => el.classList.remove('invalid')); if (n.parentNode) n.remove(); els.forEach((el) => el.removeEventListener('input', clear)); };
+  els.forEach((el) => el.addEventListener('input', clear));
+  return false;
+}
+
+// ============================================================ izbira datotek (z ročaji, da si jih zapomnimo)
+async function pickFile(kind) {
+  if (window.showOpenFilePicker) {
+    const types = kind === 'video'
+      ? [{ description: 'Video', accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv'] } }]
+      : [{ description: 'GPX pot', accept: { 'application/gpx+xml': ['.gpx'], 'text/xml': ['.gpx'] } }];
+    const [handle] = await window.showOpenFilePicker({ types, multiple: false });
+    return { handle, file: await handle.getFile() };
+  }
+  return new Promise((res, rej) => {                       // rezerva: navaden izbirnik (ročaja ni, poti ni mogoče shraniti)
+    const inp = document.createElement('input'); inp.type = 'file';
+    inp.accept = kind === 'video' ? 'video/*' : '.gpx,application/gpx+xml,text/xml';
+    inp.onchange = () => (inp.files[0] ? res({ handle: null, file: inp.files[0] }) : rej(new Error('cancel')));
+    inp.click();
+  });
+}
+const cancelled = (e) => e && (e.name === 'AbortError' || e.message === 'cancel');
+
+function setVideo(file, handle) {
+  state.video = { file, handle }; $('videoName').textContent = file.name; $('videoBtn').classList.add('ok');
+  refresh(); if (state.route) saveRouteEntry(); updateThumb();
+}
+/** Sličica iz videa (prva sličica po zamiku) in trajanje; shranimo jo k poti kot majhen JPEG. */
+async function videoThumb(file, offset) {
+  const url = URL.createObjectURL(file), v = document.createElement('video');
+  v.muted = true; v.preload = 'auto'; v.src = url;
+  try {
+    await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); setTimeout(() => rej(new Error('timeout')), 10000); });
+    const t = Math.min(Math.max(offset + 3, v.duration * 0.03), Math.max(v.duration - 0.5, 0));
+    v.currentTime = t;
+    await new Promise((res) => { v.onseeked = res; setTimeout(res, 5000); });
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const g = c.getContext('2d'), k = Math.max(320 / v.videoWidth, 180 / v.videoHeight);
+    g.fillStyle = '#000'; g.fillRect(0, 0, 320, 180);
+    if (v.videoWidth) g.drawImage(v, (320 - v.videoWidth * k) / 2, (180 - v.videoHeight * k) / 2, v.videoWidth * k, v.videoHeight * k);
+    return { url: v.videoWidth ? c.toDataURL('image/jpeg', 0.72) : null, duration: v.duration };
+  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+}
+let thumbJob = 0;
+async function updateThumb() {
+  const f = state.video.file; if (!f) return;
+  const job = ++thumbJob, key = f.name + '|' + f.size + '|' + (+$('offset').value || 0);
+  if (state.thumb && state.thumb.key === key) return renderRouteCard();
+  try {
+    const r = await videoThumb(f, +$('offset').value || 0);
+    if (job !== thumbJob) return;
+    state.thumb = { key, name: f.name, url: r.url, duration: r.duration };
+    renderRouteCard();
+    if (state.route) saveRouteEntry();
+  } catch (_) { if (job === thumbJob) { state.thumb = { key, name: f.name, url: null, duration: 0 }; renderRouteCard(); } }
+}
+$('offset').addEventListener('change', () => { clearTimeout(state.offT); state.offT = setTimeout(updateThumb, 400); });
+/** Številke poti (enkrat izračunane): vzpon, spust, največji naklon. */
+function routeStats(route) {
+  if (route._stats) return route._stats;
+  const n = Math.min(1200, Math.max(60, Math.round(route.length / 8))), prof = route.profile(n);
+  let up = 0, down = 0;
+  for (let i = 1; i < n; i++) { const d = prof[i] - prof[i - 1]; if (d > 0) up += d; else down -= d; }
+  let maxUp = 0, maxDown = 0;
+  for (let d = 0; d <= route.length; d += 20) { const g = route.grade(d, 100); maxUp = Math.max(maxUp, g); maxDown = Math.min(maxDown, g); }
+  return (route._stats = { up, down, maxUp, maxDown, lo: Math.min(...prof), hi: Math.max(...prof) });
+}
+/** Ocena hitrosti: povprečje zadnjih vadb, sicer 10 km/h. */
+function typicalSpeed() {
+  const W = (state.workouts || []).filter((w) => w.avgSpeedKmh > 3).slice(0, 5);
+  return W.length ? W.reduce((a, w) => a + w.avgSpeedKmh, 0) / W.length : 10;
+}
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function drawMiniProfile(cv, route) {
+  const dpr = window.devicePixelRatio || 1, Wc = cv.clientWidth || 600, Hc = cv.clientHeight || 90;
+  cv.width = Math.round(Wc * dpr); cv.height = Math.round(Hc * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, Wc, Hc);
+  const light = document.documentElement.classList.contains('light'), acc = light ? '#c86a00' : '#ffab40';
+  const ink = light ? '#62666d' : '#9aa0a8', grid = light ? '#0000000f' : '#ffffff12';
+  const prof = route.profile(Math.min(400, Math.max(40, Math.round(Wc / 2)))), st = routeStats(route);
+  const lo = st.lo, span = Math.max(st.hi - st.lo, 10), padL = 44, padB = 18, padT = 10;
+  const X = (i) => padL + (Wc - padL - 8) * i / (prof.length - 1), Y = (e) => Hc - padB - (e - lo) / span * (Hc - padB - padT);
+  g.font = '11px system-ui'; g.fillStyle = ink; g.strokeStyle = grid; g.lineWidth = 1;
+  [st.lo, st.hi].forEach((e, k) => { const y = Y(e); g.beginPath(); g.moveTo(padL, y); g.lineTo(Wc - 8, y); g.stroke(); g.textAlign = 'right'; g.fillText(Math.round(e) + ' m', padL - 6, y + (k ? 9 : -2)); });
+  g.textAlign = 'center';
+  const km = route.length / 1000, stepKm = km <= 3 ? 0.5 : km <= 8 ? 1 : km <= 20 ? 2 : 5;
+  for (let k = stepKm; k < km - stepKm * 0.4; k += stepKm) g.fillText(fx(k, stepKm < 1 ? 1 : 0) + ' km', padL + (Wc - padL - 8) * k / km, Hc - 4);
+  const grad = g.createLinearGradient(0, padT, 0, Hc - padB); grad.addColorStop(0, acc + '66'); grad.addColorStop(1, acc + '08');
+  g.beginPath(); g.moveTo(X(0), Hc - padB); prof.forEach((e, i) => g.lineTo(X(i), Y(e))); g.lineTo(X(prof.length - 1), Hc - padB); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath(); prof.forEach((e, i) => (i ? g.lineTo(X(i), Y(e)) : g.moveTo(X(i), Y(e)))); g.strokeStyle = acc; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+}
+function renderRouteCard() {
+  const route = state.route, card = $('routeCard');
+  if (!route) { card.hidden = true; return; }
+  card.hidden = false;
+  const st = routeStats(route), v = typicalSpeed(), th = state.thumb && state.video.file && state.thumb.name === state.video.file.name ? state.thumb : null;
+  $('rcThumb').hidden = !(th && th.url); if (th && th.url) $('rcThumb').src = th.url;
+  $('rcNoVid').hidden = !!(th && th.url);
+  $('rcNoVid').querySelector('span').textContent = state.video.file ? 'nalagam sličico …' : 'ni videa';
+  if (state.video.file && th && !th.url) $('rcNoVid').querySelector('span').textContent = 'video brez predogleda';
+  $('rcDur').hidden = !(th && th.duration > 0); if (th) $('rcDur').textContent = 'video ' + fmtDur(th.duration);
+  const item = (icon, label, val) => `<div><span>${ic(icon)}${label}</span><b>${val}</b></div>`;
+  $('rcStats').innerHTML = item('ruler', 'Razdalja', fx(route.length / 1000, 2) + ' km') + item('up', 'Vzpon', Math.round(st.up) + ' m') +
+    item('down', 'Spust', Math.round(st.down) + ' m') + item('angle', 'Najv. naklon', fx(st.maxUp) + ' %') +
+    item('clock', 'Ocena časa', fmtDur(route.length / 1000 / v * 3600)) + item('mtn', 'Višina (m)', `${Math.round(st.lo)}–${Math.round(st.hi)}`);
+  $('rcStats').title = `Ocena časa pri ${fx(v)} km/h (povprečje zadnjih vadb ali 10 km/h)`;
+  requestAnimationFrame(() => {
+    drawMiniProfile($('rcProf'), route);
+    const draw = () => { if (state.route === route && !$('routeCard').hidden) drawMap($('rcMap'), route, 0, []); };
+    draw(); [400, 1200, 3000].forEach((t) => setTimeout(draw, t));     // ploščice prispejo z interneta
+  });
+}
+$('lightMode').addEventListener('change', () => { if (state.route) renderRouteCard(); });
+
+function parseGpx(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('neveljavna XML datoteka');
+  let els = Array.from(doc.getElementsByTagName('trkpt'));
+  if (!els.length) els = Array.from(doc.getElementsByTagName('rtept'));
+  const raw = els.map((el) => ({
+    lat: parseFloat(el.getAttribute('lat')), lon: parseFloat(el.getAttribute('lon')),
+    ele: parseFloat(el.getElementsByTagName('ele')[0]?.textContent ?? ''),
+    t: Date.parse(el.getElementsByTagName('time')[0]?.textContent ?? ''),
+  }));
+  const route = makeRoute(raw, (doc.querySelector('trk > name, metadata > name, rte > name') || {}).textContent?.trim() ?? '');
+  return route;
+}
+
+async function setGpx(file, handle) {
+  state.route = null; state.gpx = { file: null, handle: null };
+  try {
+    const route = parseGpx(await file.text());
+    state.route = route; state.gpx = { file, handle };
+    state.routeId = `${file.name}|${Math.round(route.length)}`;
+    $('routeInfo').textContent = `${route.name || file.name} · ${fx(route.length / 1000, 2)} km` + (route.hasTime ? ` · s časi (${fmtDur(route.totalTime)})` : '');
+    $('gpxBtn').classList.add('ok'); renderRouteCard();
+    $('useTimeRow').hidden = !route.hasTime;
+    state.opps = state.opps.filter((o) => o.kind === 'pace');        // duhovi veljajo le za svojo pot
+    renderOpps(); refreshGhostSelect();
+    if (state.video.file) saveRouteEntry();                           // pot si zapomnimo takoj, ne šele ob zagonu vožnje
+  } catch (err) {
+    $('routeInfo').textContent = 'GPX ni mogoče prebrati: ' + err.message + ' (potrebna je datoteka .gpx s točkami <trkpt> ali <rtept>)';
+    $('gpxBtn').classList.remove('ok'); renderRouteCard();
+  }
+  refresh();
+}
+
+$('videoBtn').onclick = async () => { try { const r = await pickFile('video'); setVideo(r.file, r.handle); } catch (e) { if (!cancelled(e)) msg('Izbira videa ni uspela: ' + e.message, true); } };
+$('gpxBtn').onclick = async () => { try { const r = await pickFile('gpx'); await setGpx(r.file, r.handle); } catch (e) { if (!cancelled(e)) msg('Izbira GPX ni uspela: ' + e.message, true); } };
+
+// ============================================================ shranjene poti
+function storeStatus(text, bad = false) {                  // vidna diagnostika shranjevanja (da ne odpove neopazno)
+  const el = $('storeInfo'); if (!el) return;
+  el.textContent = location.protocol + '// · ' + text + ' · shranjenih poti: ' + (state.savedCount || 0);
+  el.style.color = bad ? '#ff8a80' : ''; el.hidden = false;
+}
+async function saveRouteEntry() {
+  if (!state.video.file || !state.gpx.file) return;
+  try {
+    const rec = { key: `${state.video.file.name}|${state.gpx.file.name}`,
+      title: state.route.name || state.gpx.file.name, videoName: state.video.file.name, gpxName: state.gpx.file.name,
+      lengthM: state.route.length, offset: +$('offset').value || 0, useTime: $('useTime').checked, lastUsed: Date.now(),
+      ascentM: routeStats(state.route).up, prof: state.route.profile(48).map((x) => Math.round(x * 10) / 10) };
+    if (state.thumb && state.thumb.name === state.video.file.name && state.thumb.url) rec.thumb = state.thumb.url;
+    else { try { const old = (await DB.getAll('routes')).find((x) => x.key === rec.key); if (old && old.thumb) rec.thumb = old.thumb; } catch (_) {} }
+    if (state.video.handle && state.gpx.handle) { rec.videoHandle = state.video.handle; rec.gpxHandle = state.gpx.handle; }
+    else rec.gpxText = await state.gpx.file.text();         // brez ročajev (Android/TV): shranimo samo besedilo majhnega GPX; video ostane na ključu
+    await DB.put('routes', rec);
+    await renderSaved();
+    storeStatus('shranjeno: ' + rec.title);
+  } catch (e) { console.warn('shranjevanje poti ni uspelo', e); storeStatus('SHRANJEVANJE NI USPELO: ' + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
+}
+async function renderSaved() {
+  let rs = [];
+  try { rs = (await DB.getAll('routes')).sort((a, b) => b.lastUsed - a.lastUsed); } catch (e) { storeStatus('BRANJE NI USPELO: ' + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
+  state.savedCount = rs.length;
+  $('savedBox').hidden = !rs.length;
+  const spark = (pr) => {
+    if (!pr || pr.length < 2) return '';
+    const lo = Math.min(...pr), sp = Math.max(Math.max(...pr) - lo, 5);
+    const pts = pr.map((e, i) => `${(i / (pr.length - 1) * 160).toFixed(1)},${(20 - (e - lo) / sp * 18).toFixed(1)}`).join(' ');
+    return `<svg class="spark" viewBox="0 0 160 22" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(--acc-t)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+  $('savedList').innerHTML = rs.map((r) =>
+    `<div class="scard"><div class="sthumb">${r.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb) ? `<img src="${r.thumb}" alt="">` : ic('video')}</div>
+     <div class="sinfo"><b>${esc(r.title)}</b><span class="muted">${fx(r.lengthM / 1000, 2)} km${r.ascentM ? ' · ↑' + Math.round(r.ascentM) + ' m' : ''} · ${esc(r.videoName)}</span>${spark(r.prof)}</div>
+     <div class="sbtn"><button data-act="load" data-key="${esc(r.key)}">Naloži</button><button data-act="del" data-key="${esc(r.key)}" class="ibtn" title="Odstrani">${ic('x')}</button></div></div>`).join('');
+}
+async function ensurePerm(h) {
+  if (!h.queryPermission) return true;
+  if ((await h.queryPermission({ mode: 'read' })) === 'granted') return true;
+  return (await h.requestPermission({ mode: 'read' })) === 'granted';
+}
+async function loadSavedRoute(r, interactive) {
+  if (r.videoHandle) {
+    if (interactive) {
+      const ok = await Promise.all([ensurePerm(r.videoHandle), ensurePerm(r.gpxHandle)]);   // oba hkrati (ena uporabnikova kretnja)
+      if (!ok.every(Boolean)) throw new Error('dostop do datotek ni bil odobren');
+    } else if (!r.videoHandle.queryPermission || (await r.videoHandle.queryPermission({ mode: 'read' })) !== 'granted'
+            || (await r.gpxHandle.queryPermission({ mode: 'read' })) !== 'granted') return false;
+    setVideo(await r.videoHandle.getFile(), r.videoHandle);
+    await setGpx(await r.gpxHandle.getFile(), r.gpxHandle);
+  } else if (r.gpxText || r.gpxBlob) {                      // video ni shranjen: naložimo pot, video izbereš s ključa
+    await setGpx(new File([r.gpxText !== undefined ? r.gpxText : r.gpxBlob], r.gpxName, { type: 'application/gpx+xml' }), null);
+    $('offset').value = r.offset || 0; $('useTime').checked = r.useTime !== false; saveSettings();
+    msg('Pot naložena. Izberi še video: ' + r.videoName);
+    if (interactive) {
+      try { const v = await pickFile('video'); setVideo(v.file, v.handle);
+        if (v.file.name !== r.videoName) msg('Pozor: izbran video (' + v.file.name + ') ni isti kot prej (' + r.videoName + ').', true); }
+      catch (e) { if (!cancelled(e)) throw e; }
+    } else $('videoBtn').focus({ focusVisible: true });
+    return true;
+  } else return false;
+  $('offset').value = r.offset || 0; $('useTime').checked = r.useTime !== false; saveSettings();
+  msg('Naloženo: ' + r.title);
+  return true;
+}
+$('savedList').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const key = b.dataset.key;
+  if (b.dataset.act === 'del') { await DB.del('routes', key); return renderSaved(); }
+  try {
+    const r = (await DB.getAll('routes')).find((x) => x.key === key); if (!r) return;
+    if (!(await loadSavedRoute(r, true))) throw new Error('shranjena pot je nepopolna');
+  } catch (err) { msg('Poti ni mogoče naložiti (datoteka premaknjena ali izbrisana?): ' + err.message, true); }
+};
+/** Ob zagonu samodejno naloži zadnjo pot (če se da brez vprašanja); sicer fokus na njen gumb Naloži. */
+async function autoLoadLast() {
+  try {
+    const rs = (await DB.getAll('routes')).sort((x, y) => y.lastUsed - x.lastUsed);
+    for (const r of rs) if (r.videoBlob) { delete r.videoBlob; await DB.put('routes', r); }   // pobriši starejše kopije videa
+    if (!rs.length || state.video.file || state.gpx.file) return;
+    if (await loadSavedRoute(rs[0], false)) return;
+    const btn = $('savedList').querySelector('button[data-act="load"]');
+    if (btn && $('tvMode').checked) btn.focus({ focusVisible: true });
+  } catch (e) { console.warn('samodejno nalaganje ni uspelo', e); storeStatus('SAMODEJNO NALAGANJE NI USPELO: ' + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
+}
+
+// ============================================================ virtualni tekmeci
+const nextColor = () => COLORS.find((c) => !state.opps.some((o) => o.color === c)) || COLORS[state.opps.length % COLORS.length];
+/** Tempo: "5:30" (m:ss na km) ali hitrost "11" / "11,5 km/h" → sekunde na km, sicer null. */
+function parsePace(str) {
+  const t = String(str).trim().replace(',', '.');
+  let m = /^(\d{1,2}):([0-5]\d)$/.exec(t); if (m) return +m[1] * 60 + +m[2];
+  m = /^(\d+(?:\.\d+)?)\s*(?:km\/h)?$/i.exec(t);
+  if (m) { const v = +m[1]; if (v >= 3 && v <= 30) return Math.round(3600 / v); }
+  return null;
+}
+const PACE_MIN = 120, PACE_MAX = 1200;
+const paceKmh = (sec) => (3600 / sec).toFixed(1).replace('.', ',');
+function renderOpps() {
+  setTimeout(refresh, 0);
+  $('oppTag').textContent = state.opps.length ? `${state.opps.length} na startu` : 'neobvezno · največ 6';
+  $('oppTag').classList.toggle('req', state.opps.length > 0);
+  $('oppList').innerHTML = state.opps.map((o, i) =>
+    `<div class="item"><span><span class="dot" style="background:${o.color}"></span><b>${esc(o.name)}</b> <span class="muted">${o.kind === 'pace' ? (o.wobble ? ic('dice') + ' ~' : '') + fmtPaceSec(o.paceSec) + ' /km · ' + paceKmh(o.paceSec) + ' km/h' : 'duh iz zgodovine'}</span></span>
+     <span>${o.kind === 'pace' ? `<button data-i="${i}" data-act="slower" title="počasneje (+5 s/km)">−</button> <button data-i="${i}" data-act="faster" title="hitreje (−5 s/km)">+</button> <button data-i="${i}" data-act="edit" title="nastavi tempo">✎</button> ` : ''}<button data-i="${i}" data-act="del" class="ibtn" title="Odstrani">${ic('x')}</button></span></div>`).join('') || '<div class="muted">Ni tekmecev.</div>';
+  saveSettings();
+}
+$('oppList').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.i, o = state.opps[i]; if (!o) return;
+  if (b.dataset.act === 'del') state.opps.splice(i, 1);
+  else if (b.dataset.act === 'slower') o.paceSec = Math.min(o.paceSec + 5, PACE_MAX);
+  else if (b.dataset.act === 'faster') o.paceSec = Math.max(o.paceSec - 5, PACE_MIN);
+  else if (b.dataset.act === 'edit') {
+    const prev = $('oppPace').value; $('oppPace').value = fmtPaceSec(o.paceSec);
+    openEditor($('oppPace'), { title: `Tempo tekmeca ${o.name} (m:ss na km)`, done: (ok) => {
+      if (ok) { const p = parsePace($('oppPace').value); if (p && p >= PACE_MIN && p <= PACE_MAX) o.paceSec = p; else msg('Tempo ni veljaven (m:ss ali km/h).', true); }
+      $('oppPace').value = prev; renderOpps();
+      setTimeout(() => { const nb = $('oppList').querySelector(`button[data-i="${i}"][data-act="edit"]`); if (nb) nb.focus({ focusVisible: true }); }, 60);
+    } });
+    return;
+  }
+  renderOpps();
+  const nb = $('oppList').querySelector(`button[data-i="${i}"][data-act="${b.dataset.act}"]`); if (nb) nb.focus({ focusVisible: true });
+};
+$('oppAdd').onclick = () => {
+  const pace = parsePace($('oppPace').value);
+  if (pace === null || pace < PACE_MIN || pace > PACE_MAX) return fieldErr($('oppPace'), 'Tempo vpiši kot m:ss na km (npr. 5:30) ali hitrost v km/h (npr. 11).');
+  if (state.opps.length >= 6) return msg('Največ 6 tekmecev.', true);
+  state.opps.push({ id: Math.random(), kind: 'pace', name: $('oppName').value.trim() || `Tekač ${state.opps.length + 1}`, paceSec: pace, color: nextColor() });
+  $('oppName').value = ''; renderOpps(); msg('');
+};
+const RND_NAMES = ['Ana', 'Maja', 'Nina', 'Eva', 'Sara', 'Tina', 'Petra', 'Urška', 'Katja', 'Mojca', 'Lara', 'Neža', 'Špela', 'Tjaša',
+                   'Luka', 'Jan', 'Žiga', 'Matej', 'Rok', 'Nejc', 'Tilen', 'Blaž', 'Gregor', 'Miha', 'Anže', 'Klemen', 'Jure', 'Aljaž'];
+$('rndAdd').onclick = () => {
+  const a = parsePace($('rndFrom').value), b = parsePace($('rndTo').value);
+  if (!a || !b || Math.min(a, b) < PACE_MIN || Math.max(a, b) > PACE_MAX) return fieldErr([$('rndFrom'), $('rndTo')], 'Razpon tempa vpiši kot m:ss na km (npr. 4:45 do 6:30) ali km/h.');
+  const lo = Math.min(a, b), hi = Math.max(a, b), want = +$('rndCount').value || 1, free = 6 - state.opps.length;
+  if (free <= 0) return msg('Največ 6 tekmecev.', true);
+  const n = Math.min(want, free);
+  for (let k = 0; k < n; k++) {
+    const used = new Set(state.opps.map((o) => o.name)), pool = RND_NAMES.filter((x) => !used.has(x));
+    const name = pool.length ? pool[Math.floor(Math.random() * pool.length)] : `Tekač ${state.opps.length + 1}`;
+    state.opps.push({ id: Math.random(), kind: 'pace', name, paceSec: Math.round(lo + Math.random() * (hi - lo)),
+                      wobble: 0.03 + Math.random() * 0.03, seed: Math.random() * 100, color: nextColor() });
+  }
+  renderOpps();
+  msg(n < want ? `Dodanih ${n} (največ 6 tekmecev).` : '');
+};
+$('oppClear').onclick = () => { state.opps = []; renderOpps(); };
+const unpack = (a) => a.map(([t, d, v, hr, lat, lon, ele, kcal, w]) => ({ t, d, v, hr, lat, lon, ele, kcal, w: w || 0 }));
+const pack = (S) => S.map((x) => [x.t, +x.d.toFixed(1), +x.v.toFixed(2), Math.round(x.hr || 0), +x.lat.toFixed(6), +x.lon.toFixed(6), +x.ele.toFixed(1), Math.round(x.kcal || 0), Math.round(x.w || 0)]);
+function ghostsForRoute() { return state.workouts.filter((w) => w.routeId === state.routeId && w.samples.length >= 5); }
+function refreshGhostSelect() {
+  const g = ghostsForRoute();
+  $('ghostSel').innerHTML = g.length
+    ? g.map((w) => `<option value="${w.id}">${fmtDate(w.id)} · ${fmtDur(w.durationS)} · ${fx(w.distanceM / 1000, 2)} km${w.finished ? '' : ' (nedokončano)'}</option>`).join('')
+    : '<option value="">(ni prejšnjih vadb na tej poti)</option>';
+  $('ghostAdd').disabled = !g.length; $('ghostBest').disabled = !g.some((w) => w.finished);
+}
+function addGhost(w) {
+  if (state.opps.length >= 6) return msg('Največ 6 tekmecev.', true);
+  if (state.opps.some((o) => o.workoutId === w.id)) return;
+  state.opps.push({ id: Math.random(), kind: 'ghost', name: `Jaz ${fmtDate(w.id)}`, workoutId: w.id, samples: unpack(w.samples), color: nextColor() });
+  renderOpps();
+}
+$('ghostAdd').onclick = () => { const w = state.workouts.find((x) => String(x.id) === $('ghostSel').value); if (w) addGhost(w); };
+$('ghostBest').onclick = () => {
+  const best = ghostsForRoute().filter((w) => w.finished).sort((a, b) => a.durationS - b.durationS)[0];
+  if (best) addGhost(best);
+};
+
+// ============================================================ zgodovina
+async function renderHistory() {
+  try { state.workouts = (await DB.getAll('workouts')).sort((a, b) => b.id - a.id); } catch (_) { state.workouts = []; }
+  const W = state.workouts;
+  $('histBox').hidden = !W.length;
+  $('histTag').textContent = W.length ? `${W.length} vadb` : '';
+  $('histTotals').textContent = W.length
+    ? `${W.length} vadb · ${fx(W.reduce((a, w) => a + w.distanceM, 0) / 1000, 1)} km · ${fmtDur(W.reduce((a, w) => a + w.durationS, 0))} skupaj`
+    : '';
+  $('histList').innerHTML = `<table><tr><th>Datum</th><th>Pot</th><th>Razdalja</th><th>Čas</th><th>Tempo</th><th>Mesto</th><th></th></tr>` +
+    W.slice(0, 50).map((w) => `<tr><td>${fmtDate(w.id)}</td><td>${esc(w.routeName)}</td><td>${fx(w.distanceM / 1000, 2)} km</td>
+      <td>${fmtDur(w.durationS)}</td><td>${fmtPaceKmh(w.avgSpeedKmh)}</td><td>${w.place ? w.place + '/' + w.total : '—'}</td>
+      <td><button data-act="tcx" data-id="${w.id}">TCX</button> <button data-act="del" data-id="${w.id}" class="ibtn" title="Izbriši">${ic('trash')}</button></td></tr>`).join('') + '</table>';
+  refreshGhostSelect();
+}
+function download(name, blob) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+$('histList').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const w = state.workouts.find((x) => String(x.id) === b.dataset.id); if (!w) return;
+  if (b.dataset.act === 'tcx') download(`domyos-trail-${w.id}.tcx`, new Blob([toTcx(unpack(w.samples))], { type: 'application/vnd.garmin.tcx+xml' }));
+  else if (b.dataset.armed) { await DB.del('workouts', w.id); await renderHistory(); }
+  else { b.dataset.armed = '1'; b.textContent = 'Potrdi?'; setTimeout(() => { delete b.dataset.armed; b.innerHTML = ic('trash'); }, 3000); }
+};
+$('histExport').onclick = () => download('domyos-trail-zgodovina.json', new Blob([JSON.stringify(state.workouts)], { type: 'application/json' }));
+
+async function saveWorkout(samples, race) {
+  const sm = summarize(samples);
+  if (!sm || sm.durationS < 10 || !state.route) return;
+  const L = state.route.length;
+  try {
+    await DB.put('workouts', {
+      id: samples[0].t, routeId: state.routeId, routeName: state.route.name || state.gpx.file?.name || 'pot', routeLength: L,
+      distanceM: sm.distanceM, durationS: sm.durationS, avgSpeedKmh: sm.avgSpeedKmh, ascentM: sm.ascentM, avgHr: sm.avgHr,
+      finished: samples[samples.length - 1].d >= L - Math.max(15, 0.01 * L),
+      place: race ? race.place : null, total: race ? race.total : null, opponents: race ? race.names : [], samples: pack(samples),
+    });
+    await renderHistory();
+  } catch (e) { console.warn('shranjevanje vadbe ni uspelo', e); }
+}
+
+// ============================================================ Bluetooth: steza in merilnik utripa
+const DEV_KEY = 'domyos-trail:device';
+/** Prej izbrana naprava (Chrome si dovoljenje zapomni): z njo se izognemo oknu za izbiro, ki je na televiziji nerodno. */
+async function rememberedDevice() {
+  try {
+    if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return null;
+    const id = localStorage.getItem(DEV_KEY); if (!id) return null;
+    return (await navigator.bluetooth.getDevices()).find((d) => d.id === id) || null;
+  } catch (_) { return null; }
+}
+function showDevice(dev) {
+  state.device = dev;
+  $('connectBtn').textContent = 'Uporabi: ' + (dev.name || 'steza'); $('connectOther').hidden = false;
+  msg('Izbrana naprava: ' + (dev.name || dev.id)); refresh();
+}
+async function chooseTreadmill(forceChooser) {
+  try {
+    if (!navigator.bluetooth) throw new Error('Ta brskalnik ne podpira Web Bluetooth (uporabi Chrome ali Edge).');
+    if (!forceChooser) { const d = await rememberedDevice(); if (d) { showDevice(d); return; } }
+    const opts = $('showAll').checked
+      ? { acceptAllDevices: true, optionalServices: [UART_SERVICE] }
+      : { filters: [{ namePrefix: 'Domyos' }], optionalServices: [UART_SERVICE] };
+    const dev = await navigator.bluetooth.requestDevice(opts);
+    try { localStorage.setItem(DEV_KEY, dev.id); } catch (_) {}
+    showDevice(dev);
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') {                          // okno zaprto ali steze ni našlo
+      msg('Okno za izbiro naprave je bilo zaprto ali steze ni našlo. V oknu izberi napravo s puščicami in OK (Nazaj okno zapre). '
+        + 'Preveri, da je steza vklopljena in ni povezana z drugo aplikacijo (npr. Domyos). Če se še vedno ne prikaže, obkljukaj »Prikaži vse Bluetooth naprave« in poskusi znova.', true);
+    } else msg('Izbira naprave ni uspela: ' + err.message, true);
+  }
+}
+$('connectBtn').onclick = () => chooseTreadmill(false);
+/** Daljinec: OK sproži klik že ob pritisku tipke, spust tipke pa potem pade v okno za izbiro in ga prekliče. Zato okno odpremo šele ob spustu (+ kratek zamik). */
+['connectBtn', 'connectOther', 'hrBtn'].forEach((id) => {
+  const b = $(id);
+  b.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); b._enter = !e.repeat || b._enter; } });
+  b.addEventListener('keyup', (e) => { if (e.key === 'Enter' && b._enter) { b._enter = false; e.preventDefault(); setTimeout(() => b.click(), 250); } });
+});
+$('connectOther').onclick = () => chooseTreadmill(true);
+$('hrBtn').onclick = async () => {
+  try {
+    if (!navigator.bluetooth) throw new Error('Ta brskalnik ne podpira Web Bluetooth.');
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
+    if (state.hr.link) state.hr.link.dispose();
+    const link = new HrLink(dev, {
+      onHr: (v) => { state.hr.value = v; state.hr.at = performance.now(); },
+      onMessage: (m) => { $('hrInfo').textContent = `${dev.name || 'merilnik'}: ${m}`; },
+    });
+    state.hr.link = link;
+    await link.connect();
+  } catch (err) { $('hrInfo').textContent = 'Merilnik utripa: ' + err.message; }
+};
+
+$('startBtn').onclick = async () => {
+  $('startBtn').disabled = true;
+  try { await startRide(); } catch (err) { if (err && err.aborted) { try { await err.link.dispose(); } catch (_) {} if (state.link === err.link) state.link = null; state.linkEnd = Date.now(); return; } /* le zapri to povezavo; simulacija morda že teče */ msg('Zagon ni uspel: ' + err.message + ($('simulate').checked ? '' : ' (če se steza ne poveže, uporabi »Izberi drugo napravo«)'), true); await endRide(false); }
+  refresh();
+};
+
+// ============================================================ zaslon, celozaslonski način
+async function lockScreen() {
+  try { if ('wakeLock' in navigator && !state.wake) state.wake = await navigator.wakeLock.request('screen'); } catch (_) {}
+}
+async function unlockScreen() { try { await state.wake?.release(); } catch (_) {} state.wake = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.ctl) { state.wake = null; lockScreen(); } });
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+$('fsBtn').onclick = toggleFullscreen;
+
+function nudge(delta) {
+  if (!state.ctl) return;
+  const s = state.ctl.sync; s.nudge += delta;
+  $('nudgeInfo').textContent = s.nudge ? `· popravek videa ${s.nudge > 0 ? '+' : ''}${s.nudge} s` : '';
+}
+/** Ročna hitrost: ±0,1 km/h; več pritiskov zapored se sešteva. Program do naslednjega odseka ne posega več. */
+function speedAdj(d) {
+  if (!state.ctl || !state.link || state.stopping) return;
+  const now = performance.now(), running = (state.lastV || 0) > 0.05;
+  if (!running && state.manualV == null) return;                                  // steza stoji
+  const cur = state.manualV != null ? state.manualV : state.lastV;
+  const v = Math.min(Math.max(Math.round((cur + d) * 10) / 10, 1), 25);
+  state.manualV = v; state.manualAt = now;
+  state.link.requestSpeed(v); if (state.ctl.setOverride) state.ctl.setOverride();
+  $('toast').textContent = `Hitrost ${fx(v)} km/h`; $('toast').className = 'hint'; state.toastUntil = now + 2500;
+}
+$('spdMinus').onclick = () => speedAdj(-0.1);
+$('spdPlus').onclick = () => speedAdj(0.1);
+
+// ============================================================ program (intervali) in cilj: nastavitve
+const PRESETS = [
+  { id: 'none', name: 'Brez programa', text: '' },
+  { id: 'int', name: 'Intervali 6 × (2 min hitro, 1 min počasi)', text: '5:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje' },
+  { id: 'fart', name: 'Fartlek 10 × (30 s hitro, 30 s počasi)', text: '5:00 8 Ogrevanje; 10x(0:30 13 Hitro; 0:30 8 Počasi); 5:00 7 Ohlajanje' },
+  { id: '400', name: '6 × 400 m z odmorom', text: '5:00 8 Ogrevanje; 6x(400m 13 Hitro; 1:30 6 Hoja); 5:00 7 Ohlajanje' },
+  { id: 'tempo', name: 'Tempo tek 20 min', text: '5:00 8 Ogrevanje; 20:00 11 Tempo; 5:00 7 Ohlajanje' },
+  { id: 'custom', name: 'Lasten program (spodaj)', text: null },
+];
+$('progSel').innerHTML = PRESETS.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+function progSource() {                      // → { segments, … } | null (brez programa); vrže napako, če je neveljaven
+  if ($('progSel').value === 'none') return null;
+  const r = parseProgram($('progText').value);
+  if (r.error) throw new Error('Program: ' + r.error);
+  return r;
+}
+function updateProgTag() {
+  const parts = [];
+  if ($('progSel').value !== 'none') { const pr = PRESETS.find((x) => x.id === $('progSel').value); parts.push(pr && pr.id !== 'custom' ? pr.name.split(' ')[0] + (pr.name.includes('×') ? ' ' + pr.name.split(' ')[1] + ' ×' : '') : 'lasten program'); }
+  const k = $('goalKind').value, v = +$('goalValue').value;
+  if (k !== 'none' && v > 0) parts.push('cilj ' + (k === 'dist' ? numSl(v, 2) + ' km' : numSl(v, 0) + ' min'));
+  $('progTag').textContent = parts.length ? parts.join(' · ') : 'neobvezno';
+  $('progTag').classList.toggle('req', parts.length > 0);
+  setTimeout(refresh, 0);
+}
+function updateProgMsg() {
+  updateProgTag();
+  const el = $('progMsg');
+  if ($('progSel').value === 'none') { el.textContent = ''; return; }
+  const r = parseProgram($('progText').value);
+  el.style.color = r.error ? '#ff8a80' : ''; $('progText').classList.toggle('invalid', !!r.error);
+  el.textContent = r.error ? r.error : `${r.segments.length} odsekov` + (r.timeS ? ' · ' + mmss(r.timeS) : '') + (r.distM ? ' · ' + fx(r.distM / 1000, 2) + ' km' : '') + (r.mixed ? ' (čas + razdalja)' : '');
+}
+$('progSel').addEventListener('change', () => {
+  const pr = PRESETS.find((x) => x.id === $('progSel').value);
+  if (pr && pr.text !== null) $('progText').value = pr.text;
+  updateProgMsg(); saveSettings();
+});
+$('progText').addEventListener('input', () => { if ($('progSel').value !== 'custom') $('progSel').value = 'custom'; updateProgMsg(); });
+$('progText').addEventListener('change', saveSettings);
+function readGoal() {
+  const kind = $('goalKind').value, value = +$('goalValue').value;
+  if (kind === 'none' || !(value > 0)) return null;
+  return { kind, value, timeS: kind === 'dist' ? parseGoalTime($('goalTime').value) : null };
+}
+function updateGoalUi() { updateProgTag(); const k = $('goalKind').value; $('goalValue').disabled = k === 'none'; $('goalTimeWrap').hidden = k !== 'dist'; }
+$('goalKind').addEventListener('change', () => { updateGoalUi(); saveSettings(); });
+$('goalValue').addEventListener('change', updateProgTag);
+$('goalTime').addEventListener('change', () => { const v = $('goalTime').value.trim(); if (v && !parseGoalTime(v)) fieldErr($('goalTime'), 'Ciljni čas vpiši kot m:ss ali h:mm:ss (npr. 30:00).'); });
+
+// ============================================================ vožnja
+async function startRide() {
+  const progRes = progSource(), goal = readGoal();            // neveljaven program prekine zagon
+  let video = $('video');
+  { const fresh = video.cloneNode(false); video.replaceWith(fresh); video = fresh; }       // svež element za vsako vožnjo (brez ostankov prejšnje)
+  const sim = $('simulate').checked;
+  let status = null, statusAt = performance.now();
+  const onStatus = (s) => { status = s; statusAt = performance.now(); };
+  const onMessage = (m) => { $('statusMsg').textContent = m; };
+
+  if (state.videoUrl) { try { URL.revokeObjectURL(state.videoUrl); } catch (_) {} }
+  state.videoUrl = URL.createObjectURL(state.video.file); state.playErr = null;
+  video.src = state.videoUrl;
+  await new Promise((res, rej) => {
+    video.onloadedmetadata = res;
+    video.onerror = () => rej(new Error('video ni mogoče predvajati (poskusi mp4/H.264)'));
+  });
+
+  const link = sim ? new SimLink({ onStatus, onMessage })
+                   : new DomyosLink(state.device, { maxIncline: +$('maxIncline').value, onStatus, onMessage, getHr: extHr });
+  state.link = link;
+  if (!sim) {                                                         // po prejšnji vožnji naj se povezava najprej povsem zapre
+    const seq = state.startSeq || 0, w = 2000 - (Date.now() - (state.linkEnd || 0)); if (w > 0) await sleep(w);
+    msg('Povezujem stezo …');
+    let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error('steza se ne odziva (vklopljena? povezana z drugo aplikacijo?)')), 20000); });
+    try { await Promise.race([link.connect(), timeout]); }
+    catch (e) { if (seq !== (state.startSeq || 0)) { e.aborted = true; e.link = link; } throw e; }        // napaka po izbiri simulacije ne sme ustaviti simulacije
+    finally { clearTimeout(to); }
+    if (seq !== (state.startSeq || 0)) { const e = new Error('prekinjeno'); e.aborted = true; e.link = link; throw e; }   // medtem je bila izbrana simulacija
+    msg('');
+  }
+
+  const route = state.route;
+  const offset = Math.min(Math.max(+$('offset').value || 0, 0), Math.max(video.duration - 1, 0));
+  const useTime = route.hasTime && $('useTime').checked;
+  const sync = new RouteSync({ routeLengthM: route.length, videoDurationSec: video.duration, videoOffsetSec: offset,
+                               timeFn: useTime ? route.timeAt : null, totalTimeSec: useTime ? route.totalTime : 0 });
+  video.currentTime = sync.target;
+  state.samples = []; state.race = null; $('hTerrain').textContent = $('hTurn').textContent = $('hRun').textContent = $('toast').textContent = '';
+  const hintsOn = $('showHints').checked, voiceOn = $('voice').checked, events = hintsOn ? routeEvents(route) : [], weightKg = Math.min(Math.max(+$('weight').value || 75, 30), 200);
+  const flat = Math.min(Math.max(+$('flatIncline').value || 0, 0), 3), kmVoice = $('voiceKm').checked;
+  let kmDone = 0, elapsedAtKm = 0;
+  const rel = {}, spoken = new Set(); state.toastUntil = 0; backArmed = 0; armBack();
+  if ($('tvMode').checked) { $('toast').textContent = '◀ ▶ hitrost ∓0,1 · OK = pavza · ▲ gumbi · Nazaj 2× = konec'; $('toast').className = 'hint'; state.toastUntil = performance.now() + 8000; }
+  const runners = state.opps.map((o) => (o.kind === 'pace' ? paceRunner(o.name, o.paceSec, route, { terrain: $('oppTerrain').checked, wobble: o.wobble || 0, seed: o.seed || 0 }) : ghostRunner(o.name, o.samples, route.length)));
+  $('nudgeInfo').textContent = '';
+  $('home').hidden = true; $('ride').hidden = false; state.ghostData = null; startGhosts();
+  lockScreen(); saveSettings(); saveRouteEntry();
+
+  const prog = progRes ? new ProgramRunner(progRes.segments) : null;
+  const progAuto = !!prog && $('progAuto').checked, progMax = Math.min(Math.max(+$('progMax').value || 14, 4), 20), voiceProg = $('voiceProg').checked;
+  const pauseDet = new PauseDetector(2);
+  state.stopping = false; state.endAfterStop = false; state.manualV = null;
+  let stuckT = 0, runT = 0, prevDist = 0, progStarted = false, reached = false, override = false, offT = 0, cdSpoken = false, goalHalf = false;
+  state.progRes = prog ? { total: progRes.segments.length, done: 0 } : null; state.goalLast = null;
+  $('ride').classList.toggle('hasProg', !!prog); $('ride').classList.toggle('hasGoal', !!goal);
+  $('prog').hidden = !(prog || goal); $('pauseBox').hidden = true;
+  if (goal && goal.kind === 'dist' && goal.value * 1000 > route.length + 1) { $('toast').textContent = 'Pot je krajša od cilja (' + fx(route.length / 1000, 2) + ' km)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 8000; }
+  const say = (t) => { if (voiceProg) speak(t); };
+  const announceSeg = () => {
+    const a = segmentAnnouncement(prog.seg, prog.next);
+    $('toast').textContent = a.short; $('toast').className = 'hint'; state.toastUntil = performance.now() + 6000; say(a.text);
+    reached = false; override = false; offT = 0; cdSpoken = false;
+    state.progRes.done = prog.done ? state.progRes.total : prog.i;
+  };
+
+  let last = performance.now(), lastSample = 0, elapsed = 0, lastRate = 1, myFinishT = null;
+  const ctl = state.ctl = { sync, route, setOverride: () => { override = true; } };
+  ctl.timer = setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000; last = now;
+    const v = status ? status.speedKmh : 0; state.lastV = v;
+    const hr = extHr() || (status ? status.heartRate : 0);
+    const power = runningPowerW(v, Math.max((status ? status.inclinePct : 0) - flat, 0), weightKg);   // moč glede na ravnino
+    if (v > 0 && !sync.finished) elapsed += dt;
+    sync.advance(v, dt);
+    if (v > 0) runT += dt;                                             // ura dirke teče le, ko steza teče (avto-premor)
+    const raceT = runT;
+    const pev = pauseDet.update(v, dt);
+    if (pev === 'pause') say('Premor'); else if (pev === 'resume') say('Nadaljujemo');
+    {
+      const pb = $('pauseBox'), show = !pauseDet.started || pauseDet.paused;
+      pb.hidden = !show;
+      if (show) pb.innerHTML = pauseDet.started ? '❚❚ PREMOR<small>Čas, razdalja in tekmeci čakajo. Nadaljuj s tipko Start na konzoli.</small>' : 'Zaženi trak<small>tipka Start na konzoli</small>';
+    }
+    const dDist = Math.max(sync.distanceM - prevDist, 0); prevDist = sync.distanceM;
+    if (prog && !prog.done && v > 0) {                                 // program: odseki napredujejo, le ko steza teče
+      if (!progStarted) { progStarted = true; announceSeg(); }
+      else if (prog.step(dt, dDist)) { announceSeg(); if (prog.done) link.clearSpeed(); }
+      if (!prog.done && prog.seg.kind === 'time' && prog.next && prog.seg.amount > 40 && prog.remaining <= 10 && !cdSpoken) { cdSpoken = true; say('Še deset sekund. Nato ' + prog.next.name); }
+    }
+    if (state.manualV != null && (Math.abs(v - state.manualV) < 0.05 || now - state.manualAt > 10000)) { state.manualV = null; if (!state.stopping) link.clearSpeed(); }
+    if (state.stopping) {                                              // postopna ustavitev (gumb Pavza / OK)
+      const rate = Math.min(Math.max(+$('stopRate').value || 1, 0.5), 5);
+      if (v <= 1.05) {
+        state.stopping = false; link.clearSpeed(); link.stop(); $('toast').textContent = state.endAfterStop ? '■ Trak ustavljen' : '❚❚ Pavza · nadaljuj s tipko Start na konzoli'; $('toast').className = 'hint'; state.toastUntil = now + 4000;
+        if (state.endAfterStop) { state.endAfterStop = false; setTimeout(() => { if (state.ctl) $('exitBtn').click(); }, 800); }
+      }
+      else {                                                           // zadnji del še mehkeje: pod 3 km/h manjši koraki, na koncu 1 km/h, nato ustavi
+        const base = rate * link.cmdIntervalS, step = v > 3 ? base : Math.min(base, Math.max(0.5, v * 0.3));
+        link.requestSpeed(Math.max(v - step, 1));
+      }
+    } else if (progAuto && prog && !prog.done) {                              // samodejna hitrost: zglajeno, omejeno, in le med tekom
+      if (v <= 0) { link.clearSpeed(); reached = false; override = false; offT = 0; }
+      else if (!override) {
+        const target = Math.min(prog.seg.speedKmh, progMax);
+        if (Math.abs(v - target) <= 0.3) { reached = true; offT = 0; link.requestSpeed(rampSpeed(v, target)); }
+        else if (!reached) link.requestSpeed(rampSpeed(v, target));          // še ne dosežena: vodimo proti cilju
+        else if ((offT += dt) > 3) {                                          // dosežena, zdaj drugje 3 s: ročni poseg, ne borimo se
+          override = true; link.clearSpeed();
+          $('toast').textContent = 'Ročni poseg: hitrost do naslednjega odseka ni samodejna'; $('toast').className = 'hint down'; state.toastUntil = now + 5000;
+        }
+      }
+    }
+
+    if (v > 0 && !sync.finished && now - lastSample >= 1000) {        // zapis vadbe: vzorec na sekundo
+      lastSample = now;
+      const p = route.pos(sync.distanceM);
+      state.samples.push({ t: Date.now(), d: sync.distanceM, v, hr, lat: p.lat, lon: p.lon,
+                           ele: route.elev(sync.distanceM), kcal: status ? status.kcal : 0, w: Math.round(power) });
+    }
+    if (sync.finished && myFinishT === null) {
+      myFinishT = raceT;
+      let text = `Cilj! Čas ${fmtDur(raceT)}`;
+      if (runners.length) {
+        const pl = placement(raceT, runners, route.length);
+        state.race = { ...pl, time: raceT, names: runners.map((r) => r.name) };
+        text += ` · ${pl.place}. mesto od ${pl.total}`;
+      }
+      onMessage(text);
+      if (!state.stopping && v > 1.05) {                       // cilj: postopna ustavitev in konec vadbe
+        state.stopping = true; state.endAfterStop = true;
+        $('toast').textContent = text + ' · steza se postopoma ustavlja'; $('toast').className = 'hint up'; state.toastUntil = now + 10000;
+      } else if (v <= 1.05) setTimeout(() => { if (state.ctl) $('exitBtn').click(); }, 1500);
+    }
+
+    const d = sync.decide(v, video.currentTime);
+    if (d.hold && !sync.finished && route.length - sync.distanceM <= Math.max(20, 0.02 * route.length)) sync.distanceM = route.length;   // video je že na koncu: GPS dohiti
+    try {
+      if (d.seekTo !== null) video.currentTime = d.seekTo;
+      if (d.pause) { if (!video.paused) video.pause(); }
+      else {
+        if (video.paused) video.play().catch((e) => { state.playErr = (e && e.name) || 'napaka'; });
+        else state.playErr = null;
+        if (Math.abs(d.rate - lastRate) > 0.005 || d.seekTo !== null) { video.playbackRate = d.rate; lastRate = d.rate; }
+      }
+    } catch (_) {}
+    if (v > 0.5 && !d.pause && video.paused) { if (++stuckT > 16 && now > state.toastUntil) { $('toast').textContent = '▶ Video ne teče' + (state.playErr ? ' (' + state.playErr + ')' : '') + '. Pritisni puščico ali tapni zaslon.'; $('toast').className = 'hint down'; state.toastUntil = now + 3000; } } else stuckT = 0;
+    if (!sim && now - statusAt > 4000 && now > state.toastUntil) { $('toast').textContent = 'Ni podatkov s steze (povezava?) – video čaka'; $('toast').className = 'hint down'; state.toastUntil = now + 3000; }
+    link.requestIncline(treadmillIncline(route.grade(sync.distanceM), flat));
+    const kmNow = Math.floor(sync.distanceM / 1000);                    // glasovni klic ob vsakem polnem kilometru
+    if (kmNow > kmDone) {
+      const ahead = state.opps.length ? runners.filter((r) => r.distAt(raceT) > sync.distanceM).length : 0;
+      const a = kmAnnouncement({ km: kmNow, splitS: elapsed - elapsedAtKm, hr, place: ahead + 1, total: runners.length + 1 });
+      kmDone = kmNow; elapsedAtKm = elapsed;
+      $('toast').textContent = a.short; $('toast').className = 'hint'; state.toastUntil = now + 7000;
+      if (kmVoice) speak(a.text);
+    }
+
+    const others = runners.map((r, i) => ({ name: r.name, color: state.opps[i].color, dist: Math.min(route.length, r.distAt(raceT)), pace: r.distAt(raceT) >= route.length ? 0 : runnerPace(r, raceT) }));
+    if (hintsOn) {                                                     // namigi: teren, zavoji, tekmeci v bližini
+      const th = terrainHints(events, sync.distanceM);
+      $('hTerrain').textContent = th.terrain || ''; $('hTurn').textContent = th.turn || '';
+      $('hTerrain').className = 'hint ' + (th.terrain && th.terrain.includes('Spust') ? 'down' : 'up');
+      const nr = nearbyRunner(others, sync.distanceM);
+      $('hRun').textContent = nr ? runnerText(nr) : '';
+      const say = (key, text) => { if (voiceOn && !spoken.has(key)) { spoken.add(key); speak(text); } };
+      for (const e of events) {
+        const ahead = e.d - sync.distanceM;
+        if (e.kind === 'turn' && ahead > 0 && ahead <= 50) say('t' + e.d, e.dir === 'left' ? 'Zavoj levo' : 'Zavoj desno');
+        else if (e.kind !== 'turn' && ahead > 0 && ahead <= 100) say('e' + e.d, (e.kind === 'climb' ? 'Hrib' : 'Spust') + ' čez ' + roundTo(ahead, 10) + ' metrov');
+      }
+      for (const o of others) {                                        // prehitevanje
+        const gap = o.dist - sync.distanceM, prev = rel[o.name];
+        const cur = gap > 3 ? 'ahead' : gap < -3 ? 'behind' : prev;
+        if (prev && cur && cur !== prev && sync.distanceM > 5) {
+          const t = cur === 'behind' ? `Prehitel si: ${o.name}` : `${o.name} te je prehitel`;
+          $('toast').textContent = (cur === 'behind' ? '✓ ' : '') + t; $('toast').className = 'hint ' + (cur === 'behind' ? 'up' : 'down'); state.toastUntil = now + 6000;
+          if (voiceOn) speak(t);
+        }
+        rel[o.name] = cur;
+      }
+      if (now > state.toastUntil) $('toast').textContent = '';
+    }
+    if (!hintsOn && now > state.toastUntil) $('toast').textContent = '';
+    {                                                                  // podatki za duhce (risanje teče ločeno, gladko)
+      const prev = state.ghostData, dtG = prev ? (now - prev.at) / 1000 : 0;
+      state.ghostData = { at: now, me: sync.distanceM, meV: v / 3.6,
+        others: others.map((o) => { const po = prev && prev.others.find((x) => x.name === o.name);
+          return { ...o, v: po && dtG > 0 ? Math.min(Math.max((o.dist - po.dist) / dtG, 0), 12) : 0 }; }) };
+    }
+    const gs = goal ? goalStatus(goal, elapsed, sync.distanceM) : null;
+    if (gs) {
+      state.goalLast = { goal, gs, elapsed, dist: sync.distanceM };
+      if (!goalHalf && gs.frac >= 0.5 && !gs.done) {
+        goalHalf = true;
+        say(goal.kind === 'dist' ? 'Polovica poti.' + (gs.deltaS !== null ? (gs.deltaS >= 0 ? ' Pred načrtom ' : ' Za načrtom ') + spokenDuration(Math.abs(gs.deltaS)) + '.' : '')
+                                 : 'Polovica časa. Prepretečeno ' + numSl(sync.distanceM / 1000, 2) + ' kilometra.');
+      }
+      if (gs.done && !goal.reached) {
+        goal.reached = { t: elapsed, d: sync.distanceM };
+        const txt = goal.kind === 'dist' ? `Cilj dosežen! ${numSl(goal.value, 2)} kilometra v ${spokenDuration(elapsed)}.` : `Cilj dosežen! ${numSl(sync.distanceM / 1000, 2)} kilometra v ${numSl(goal.value, 0)} minutah.`;
+        $('toast').textContent = '✓ ' + txt; $('toast').className = 'hint up'; state.toastUntil = now + 8000; say(txt);
+      }
+    }
+    if (prog || goal) {
+      const el = $('prog'), ps = el.querySelector('.ps'), pn = el.querySelector('.pn'), bar = el.querySelector('.bar'), pg = el.querySelector('.pg');
+      ps.hidden = pn.hidden = bar.hidden = !prog; pg.hidden = !gs;
+      if (prog) {
+        if (prog.done) { ps.textContent = '✓ Program končan'; pn.textContent = ''; bar.firstElementChild.style.width = '100%'; }
+        else {
+          const sg = prog.seg, tgt = Math.min(sg.speedKmh, progMax);
+          ps.textContent = `${sg.name} · ${numSl(tgt)} km/h`;
+          pn.textContent = (sg.kind === 'time' ? mmss(prog.remaining) : Math.round(prog.remaining) + ' m') + ' do konca odseka' + (prog.next ? ` · nato: ${prog.next.name} ${numSl(prog.next.speedKmh)} km/h` : ' · zadnji odsek') + (!progAuto && v > 0 ? ` · zdaj ${numSl(v)}` : '') + (override ? ' · ročno' : '');
+          bar.firstElementChild.style.width = (prog.frac * 100).toFixed(1) + '%';
+        }
+      }
+      if (gs) { pg.textContent = (gs.done ? '✓ ' : '') + gs.text; pg.className = 'pg' + (gs.done || (gs.deltaS !== null && gs.deltaS >= 0) ? ' ok' : gs.deltaS !== null ? ' bad' : ''); }
+    }
+    drawBoard(sync.distanceM, others, route.length, raceT, v);
+    draw(status, sync, route, elapsed, hr, others, power, events);
+  }, 250);
+}
+
+async function endRide(showSum = true) {
+  const race = state.race;
+  if (state.ctl) { clearInterval(state.ctl.timer); state.ctl = null; }
+  if (state.link) { try { await state.link.stop(); } catch (_) {} await state.link.dispose(); state.link = null; state.linkEnd = Date.now(); }
+  stopGhosts();
+  const video = $('video'); video.pause(); video.removeAttribute('src'); video.load();
+  await unlockScreen();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('ride').hidden = true; $('home').hidden = false; $('pauseBox').hidden = true; $('prog').hidden = true;
+  if (showSum) { await saveWorkout(state.samples, race); showSummary(state.samples, race); }
+}
+$('exitBtn').onclick = async () => {
+  if (state.ctl && state.link && (state.lastV || 0) > 1.05 && !state.stopping) {                  // najprej postopna ustavitev, nato konec vadbe
+    state.stopping = true; state.endAfterStop = true;
+    $('toast').textContent = '■ Ustavljam postopoma, nato konec vadbe … (še en pritisk = takoj)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 6000;
+    return;
+  }
+  state.stopping = false; state.endAfterStop = false;
+  await endRide(true); refresh();
+};
+['keydown', 'click', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => {          // uporabnikova kretnja sprosti video, ki ga brskalnik ni pustil zagnati
+  if (!state.ctl) return; const vd = $('video'); if (vd.paused && (state.lastV || 0) > 0.5) vd.play().catch(() => {});
+}, true));
+$('stopBtn').onclick = () => {
+  const link = state.link; if (!link) return;
+  const v = state.lastV || 0;
+  if (!state.ctl || state.stopping || v <= 1.05) { state.stopping = false; state.endAfterStop = false; if (link.clearSpeed) link.clearSpeed(); link.stop(); return; }   // drugi pritisk ali že počasno: takoj
+  state.stopping = true;
+  $('toast').textContent = '❚❚ Pavza: upočasnjujem … (še en pritisk = takoj)'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 6000;
+};
+document.addEventListener('keydown', (e) => {
+  if (!state.ctl) return;
+  if (e.key === 'Escape') $('exitBtn').click();
+  else if (e.key === '[') nudge(-1);
+  else if (e.key === ']') nudge(1);
+  else if (e.key === ',') speedAdj(-0.1);
+  else if (e.key === '.') speedAdj(0.1);
+  else if (e.key === '+' || e.key === '=') hudAll(10);
+  else if (e.key === '-') hudAll(-10);
+  else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+});
+
+// ============================================================ povzetek
+function progGoalSummary() {
+  let h = '';
+  if (state.progRes) h += `<div>Program<b>${state.progRes.done} / ${state.progRes.total} odsekov</b></div>`;
+  const g = state.goalLast;
+  if (g) {
+    const r = g.goal.reached, lbl = g.goal.kind === 'dist' ? numSl(g.goal.value, 2) + ' km' : numSl(g.goal.value, 0) + ' min';
+    let val;
+    if (r) { val = '✓ ' + (g.goal.kind === 'dist' ? mmss(r.t) : fx(r.d / 1000, 2) + ' km');
+             if (g.goal.kind === 'dist' && g.goal.timeS) val += ` (načrt ${mmss(g.goal.timeS)}, ${r.t <= g.goal.timeS ? 'v načrtu' : '+' + mmss(r.t - g.goal.timeS)})`; }
+    else val = Math.round(g.gs.frac * 100) + ' % opravljeno';
+    h += `<div>Cilj ${esc(lbl)}<b style="font-size:${r && val.length > 14 ? 16 : 24}px">${esc(val)}</b></div>`;
+  }
+  return h;
+}
+function showSummary(samples, race) {
+  setTimeout(() => { if (!$('summary').hidden) $('sumClose').focus({ focusVisible: true }); }, 50);
+  const sm = summarize(samples);
+  if (!sm || sm.durationS < 5) return;
+  const paces = sm.splits.map((s) => s.timeS / s.distM * 1000), pMin = Math.min(...paces), pMax = Math.max(...paces);
+  const rows = sm.splits.map((s, i) =>
+    `<tr><td>${s.partial ? fx(s.distM / 1000, 2) + ' km' : s.km + '. km'}</td><td>${fmtDur(s.timeS)}</td><td>${fmtPaceKmh(s.distM / s.timeS * 3.6)} /km</td>` +
+    `<td style="width:40%"><div class="pbar" style="width:${(30 + 70 * (pMax > pMin ? (pMax - paces[i]) / (pMax - pMin) : 1)).toFixed(0)}%" title="hitreje = daljša črta"></div></td></tr>`).join('');
+  const hasHr = samples.some((x) => x.hr > 0);
+  const charts = `<div class="charts">` +
+    `<div class="chart"><h4>Hitrost <span>km/h</span></h4><canvas id="chSpeed"></canvas></div>` +
+    (hasHr ? `<div class="chart"><h4>Srčni utrip <span>bpm</span></h4><canvas id="chHr"></canvas></div>` : '') +
+    `<div class="chart"><h4>Višina <span>m</span></h4><canvas id="chEle"></canvas></div></div>`;
+  $('sumBody').innerHTML =
+    (race ? `<div class="place">${race.place}. mesto od ${race.total}</div>` : '') +
+    `<div class="grid2"><div>Čas<b>${fmtDur(sm.durationS)}</b></div><div>Razdalja<b>${fx(sm.distanceM / 1000, 2)} km</b></div>` +
+    `<div>Povprečni tempo<b>${fmtPaceKmh(sm.avgSpeedKmh)} /km</b></div><div>Povprečna hitrost<b>${fx(sm.avgSpeedKmh)} km/h</b></div>` +
+    `<div>Vzpon<b>${Math.round(sm.ascentM)} m</b></div><div>Utrip (povp. / najv.)<b>${sm.avgHr ? sm.avgHr + ' / ' + sm.maxHr : '—'}</b></div>` +
+    `<div>Moč (ocena, povp. / najv.)<b>${sm.avgW ? sm.avgW + ' / ' + sm.maxW + ' W' : '—'}</b></div>` + progGoalSummary() + `</div>` +
+    charts + (rows ? `<table class="splits"><tr><th>Odsek</th><th>Čas</th><th>Tempo</th><th></th></tr>${rows}</table>` : '') +
+    `<div class="muted" style="margin-top:8px">Vadba je shranjena v zgodovino.</div>`;
+  if (state.tcxUrl) URL.revokeObjectURL(state.tcxUrl);
+  state.tcxUrl = URL.createObjectURL(new Blob([toTcx(samples)], { type: 'application/vnd.garmin.tcx+xml' }));
+  const a = $('tcxLink'); a.href = state.tcxUrl;
+  const d = new Date(samples[0].t), p2 = (n) => String(n).padStart(2, '0');
+  a.download = `domyos-trail-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.tcx`;
+  $('summary').hidden = false;
+  requestAnimationFrame(() => {
+    const d0 = samples[0].d, xs = samples.map((x) => (x.d - d0) / 1000);
+    lineChart($('chSpeed'), xs, samples.map((x) => x.v), { unit: 'km/h', dec: 1 });
+    if (hasHr) lineChart($('chHr'), xs, samples.map((x) => x.hr || null), { unit: 'bpm', dec: 0 });
+    lineChart($('chEle'), xs, samples.map((x) => x.ele), { unit: 'm', dec: 0, minSpan: 10 });
+  });
+}
+/** Preprost črtni graf (ena vrsta podatkov, ena os): zglajeno, z mrežo, oznakami km in odčitkom ob premiku miške. */
+function lineChart(cv, xs, ys, { unit = '', dec = 1, minSpan = 0 } = {}) {
+  if (!cv) return;
+  const N = Math.min(300, xs.length), bx = [], by = [];
+  for (let b = 0; b < N; b++) {                                                  // povprečje po skupinah (gladko, hitro)
+    const i0 = Math.floor(b * xs.length / N), i1 = Math.max(i0 + 1, Math.floor((b + 1) * xs.length / N));
+    let sx = 0, sy = 0, c = 0; for (let i = i0; i < i1; i++) if (ys[i] != null && isFinite(ys[i])) { sx += xs[i]; sy += ys[i]; c++; }
+    if (c) { bx.push(sx / c); by.push(sy / c); }
+  }
+  if (bx.length < 2) { cv.parentElement.hidden = true; return; }
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 600, H = cv.clientHeight || 120;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const light = document.documentElement.classList.contains('light'), acc = light ? '#c86a00' : '#ffab40';
+  const ink = light ? '#62666d' : '#9aa0a8', grid = light ? '#00000012' : '#ffffff14';
+  let lo = Math.min(...by), hi = Math.max(...by); if (hi - lo < minSpan) { const m = (hi + lo) / 2; lo = m - minSpan / 2; hi = m + minSpan / 2; }
+  const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
+  const xMax = bx[bx.length - 1] || 1, L = 46, R = 8, T = 8, B = 20;
+  const X = (x) => L + (W - L - R) * x / xMax, Y = (y) => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
+  const paint = (hx) => {
+    g.clearRect(0, 0, W, H); g.font = '11px system-ui'; g.lineWidth = 1;
+    for (let k = 0; k <= 2; k++) { const v = lo + (hi - lo) * k / 2, y = Y(v); g.strokeStyle = grid; g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke();
+      g.fillStyle = ink; g.textAlign = 'right'; g.fillText(fx(v, dec), L - 6, y + 4); }
+    const step = xMax <= 3 ? 0.5 : xMax <= 8 ? 1 : xMax <= 20 ? 2 : 5; g.textAlign = 'center';
+    for (let k = step; k < xMax - step * 0.3; k += step) g.fillText(fx(k, step < 1 ? 1 : 0) + ' km', X(k), H - 5);
+    const gr = g.createLinearGradient(0, T, 0, H - B); gr.addColorStop(0, acc + '55'); gr.addColorStop(1, acc + '05');
+    g.beginPath(); g.moveTo(X(bx[0]), H - B); bx.forEach((x, i) => g.lineTo(X(x), Y(by[i]))); g.lineTo(X(bx[bx.length - 1]), H - B); g.closePath(); g.fillStyle = gr; g.fill();
+    g.beginPath(); bx.forEach((x, i) => (i ? g.lineTo(X(x), Y(by[i])) : g.moveTo(X(x), Y(by[i])))); g.strokeStyle = acc; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+    if (hx != null) {                                                            // odčitek
+      let i = 0; for (let k = 1; k < bx.length; k++) if (Math.abs(X(bx[k]) - hx) < Math.abs(X(bx[i]) - hx)) i = k;
+      const x = X(bx[i]), y = Y(by[i]);
+      g.strokeStyle = ink; g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke();
+      g.fillStyle = acc; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); g.strokeStyle = light ? '#fff' : '#1c1c1c'; g.lineWidth = 2; g.stroke();
+      const t = `${fx(bx[i], 2)} km · ${fx(by[i], dec)} ${unit}`; g.font = '600 12px system-ui';
+      const w = g.measureText(t).width + 14, bxp = Math.min(Math.max(x - w / 2, L), W - R - w);
+      g.fillStyle = light ? '#1c1d21' : '#f2f2f2'; g.beginPath(); g.roundRect(bxp, T, w, 20, 6); g.fill();
+      g.fillStyle = light ? '#fff' : '#111'; g.textAlign = 'center'; g.fillText(t, bxp + w / 2, T + 14);
+    }
+  };
+  paint(null);
+  cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(); paint(e.clientX - r.left); };
+  cv.onmouseleave = () => paint(null);
+}
+$('sumClose').onclick = () => { $('summary').hidden = true; };
+
+// ============================================================ risanje
+const fmtDistM = (m) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2).replace('.', ',')} km`);
+/** Preostali vzpon in spust do cilja (iz zglajenega profila). */
+function climbLeft(route, dist) {
+  const prof = route._prof || (route._prof = route.profile(160)), n = prof.length;
+  let up = 0, down = 0;
+  for (let i = Math.max(Math.ceil(dist / route.length * (n - 1)), 0); i < n - 1; i++) { const d = prof[i + 1] - prof[i]; if (d > 0) up += d; else down -= d; }
+  return { up, down };
+}
+function statHtml(l, v, u = '') {
+  return `<div class="stat"><div class="l">${l}</div><div class="v">${v}</div><div class="u">${u}</div></div>`;
+}
+const fmtGap = (g) => (g >= 0 ? `+${Math.round(g)} m` : `−${Math.round(-g)} m`);
+
+function drawBoard(myDist, others, L, raceT, myV = 0) {
+  const b = $('board');
+  if (!others.length) { b.hidden = true; return; }
+  b.hidden = false;
+  const rows = [{ name: 'Jaz', dist: myDist, color: '#ffab40', me: true, pace: myV > 0.5 ? 3600 / myV : 0 }, ...others].sort((a, c) => c.dist - a.dist);
+  b.innerHTML = `<div class="bt">Dirka · ${fmtDur(raceT)} · tempo min/km</div>` + rows.map((r, i) =>
+    `<div class="brow${r.me ? ' me' : ''}"><span class="dot" style="background:${r.color}"></span>${i + 1}. ${esc(r.name)}` +
+    `<span class="bp">${r.pace > 0 ? fmtPaceSec(r.pace) : '--:--'}</span>` +
+    `<span class="g">${r.me ? Math.round(r.dist) + ' m' : (r.dist >= L ? 'cilj' : fmtGap(r.dist - myDist))}</span></div>`).join('');
+}
+
+function draw(st, sync, route, elapsed, hr, others, power, events) {
+  const v = st ? st.speedKmh : 0;
+  $('stats').innerHTML =
+    statHtml('HITROST', fx(v), 'km/h') + statHtml('TEMPO', fmtPaceKmh(v), 'min/km') +
+    statHtml('RAZDALJA', fx(sync.distanceM / 1000, 2), `km · cela pot ${fmtDistM(route.length)}`) +
+    (() => { const left = Math.max(route.length - sync.distanceM, 0), c = climbLeft(route, sync.distanceM), f = left < 1000 ? [String(Math.round(left)), 'm'] : [(left / 1000).toFixed(2).replace('.', ','), 'km'];
+             return statHtml('DO CILJA', f[0], `${f[1]} · ↑${Math.round(c.up)} m ↓${Math.round(c.down)} m`); })() +
+    statHtml('ČAS', fmtDur(elapsed)) +
+    statHtml('NAKLON STEZE', fx(st ? st.inclinePct : 0), `% (pot: ${fx(route.grade(sync.distanceM))} %)`) +
+    statHtml('UTRIP', hr > 0 ? hr : '--', 'bpm') + statHtml('MOČ', power > 0 ? Math.round(power) : '--', 'W (ocena)');
+  drawMap($('map'), route, sync.distanceM, others);
+  drawProfile($('profile'), route, sync.distanceM, others, events);
+}
+
+const TILE_STYLES = {
+  osm:  { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap' },
+  topo: { url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png', attr: '© OpenStreetMap, SRTM | © OpenTopoMap' },
+  dark: { url: 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', attr: '© OpenStreetMap © CARTO' },
+};
+const TILES = new Map();
+const servedOverHttp = () => location.protocol === 'http:' || location.protocol === 'https:';
+/** Vir ploščic: lasten naslov iz nastavitev, sicer OpenStreetMap, a le prek strežnika (iz file:// OSM ploščice blokira, ker ni glave Referer). */
+function tileSource() {
+  const u = ($('tileUrl').value || '').trim();
+  if (/^https:\/\/[^\s]*\{z\}[^\s]*\{x\}[^\s]*\{y\}/.test(u)) { let host = ''; try { host = new URL(u.replace(/[{}]/g, '')).hostname.replace(/^(api|tile|tiles|a|b|c)\./, ''); } catch (_) {}
+    return { url: u, attr: '© OpenStreetMap' + (host ? ' · ' + host : '') }; }
+  return servedOverHttp() ? TILE_STYLES.osm : null;
+}
+function updateMapNote() {
+  const u = ($('tileUrl').value || '').trim(), bad = u && !/^https:\/\/[^\s]*\{z\}[^\s]*\{x\}[^\s]*\{y\}/.test(u);
+  $('tileUrl').classList.toggle('invalid', !!bad);
+  const el = $('mapNote');
+  if (bad) { el.textContent = 'Naslov mora začeti s https:// in vsebovati {z}, {x} in {y}.'; el.hidden = false; }
+  else if (!tileSource()) { el.textContent = `Aplikacija je odprta iz datoteke (${location.protocol}), zato OpenStreetMap ploščic ne dovoli in zemljevid kaže samo pot. Za ploščice jo odpri prek http://localhost ali vpiši lasten vir.`; el.hidden = false; }
+  else el.hidden = true;
+}
+$('tileUrl').addEventListener('change', () => { updateMapNote(); saveSettings(); if (state.route) renderRouteCard(); });
+function tileImg(src, z, x, y) {
+  const key = `${src.url}/${z}/${x}/${y}`; let t = TILES.get(key);
+  if (!t) {
+    t = { img: new Image(), ok: false };
+    t.img.referrerPolicy = 'strict-origin-when-cross-origin';               // pravilnik OSM zahteva glavo Referer
+    t.img.onload = () => { t.ok = true; };
+    t.img.src = src.url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    TILES.set(key, t);
+    if (TILES.size > 400) TILES.delete(TILES.keys().next().value);
+  }
+  return t;
+}
+
+/** Zemljevid: ploščice OpenStreetMap, pot in tekači. Vedno kaže celo pot. */
+function drawMap(cv, route, dist, others) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 30;
+  const src = tileSource(), withTiles = !!src;
+  g.fillStyle = '#1b1d22'; g.fillRect(0, 0, W, H);
+  const pts = route.points;
+  let z, cx, cy;
+  {
+    if (cv._fit?.route !== route) {
+      let zf = 18, minX, maxX, minY, maxY;
+      for (; zf > 2; zf--) {
+        minX = minY = Infinity; maxX = maxY = -Infinity;
+        for (const p of pts) { const q = mercatorPx(p.lat, p.lon, zf); minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x); minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y); }
+        if (maxX - minX <= W - 2 * pad && maxY - minY <= H - 2 * pad) break;
+      }
+      cv._fit = { route, z: zf, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+    }
+    ({ z, cx, cy } = cv._fit);
+  }
+  const ox = W / 2 - cx, oy = H / 2 - cy, n = 2 ** z;
+  if (!withTiles) {                                                            // brez ploščic: diskretna mreža namesto podlage
+    g.strokeStyle = '#ffffff10'; g.lineWidth = 1; const step = 64;
+    for (let x = ((ox % step) + step) % step; x < W; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    for (let y = ((oy % step) + step) % step; y < H; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  }
+  if (withTiles) {
+    for (let ty = Math.floor((cy - H / 2) / 256); ty <= Math.floor((cy + H / 2) / 256); ty++) {
+      for (let tx = Math.floor((cx - W / 2) / 256); tx <= Math.floor((cx + W / 2) / 256); tx++) {
+        if (ty < 0 || ty >= n) continue;
+        const t = tileImg(src, z, ((tx % n) + n) % n, ty);
+        if (t.ok) g.drawImage(t.img, tx * 256 + ox, ty * 256 + oy, 256, 256);
+      }
+    }
+  }
+  const P = (lat, lon) => { const q = mercatorPx(lat, lon, z); return [q.x + ox, q.y + oy]; };
+  const line = () => { g.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p.lat, p.lon); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); };
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = '#fff'; g.lineWidth = 11; line();
+  g.strokeStyle = '#2979ff'; g.lineWidth = 6; line();
+  const dot = (d, color, r) => { const pos = route.pos(d), [x, y] = P(pos.lat, pos.lon); g.fillStyle = '#000'; g.beginPath(); g.arc(x, y, r + 4, 0, 7); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  { const [sx, sy] = P(pts[0].lat, pts[0].lon), [fx2, fy2] = P(pts[pts.length - 1].lat, pts[pts.length - 1].lon);   // start (zelen) in cilj (šahovnica)
+    if (Math.hypot(fx2 - sx, fy2 - sy) > 14) {
+      const s = 6; for (let i = -1; i < 1; i++) for (let j = -1; j < 1; j++) { g.fillStyle = (i + j) % 2 ? '#000' : '#fff'; g.fillRect(fx2 + i * s, fy2 + j * s, s, s); }
+      g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeRect(fx2 - s, fy2 - s, 2 * s, 2 * s);
+    }
+    g.fillStyle = '#000'; g.beginPath(); g.arc(sx, sy, 10, 0, 7); g.fill(); g.fillStyle = '#43a047'; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.fill(); }
+  (others || []).forEach((o) => dot(o.dist, o.color, 10));
+  dot(dist, '#ffab40', 13);
+  if (withTiles) {
+    const a = src.attr; g.font = '16px system-ui'; g.textAlign = 'right';
+    g.fillStyle = '#000b'; g.fillRect(W - g.measureText(a).width - 14, H - 24, W, 24); g.fillStyle = '#fff'; g.fillText(a, W - 6, H - 7);
+  }
+}
+
+/** Svetel sivi duh v obliki tekača (pogled od zadaj): glava, trup, nihajoče roke, noge z dvigom stopala.
+ *  Telo se najprej nariše neprosojno na pomožno platno, da se deli pri prosojnosti ne prekrivajo. */
+const GCV = document.createElement('canvas');
+function ghostFigure(g, x, feet, h, phase, alpha, label) {
+  const k = h / 100, sw = Math.sin(phase), w = Math.ceil(h * 0.9) + 4, ht = Math.ceil(h * 1.2) + 4;
+  GCV.width = w; GCV.height = ht;
+  const t = GCV.getContext('2d'), cx = w / 2, cy = ht - 3;
+  const P = (dx, dy) => [cx + dx * k, cy + dy * k];
+  const limb = (pts, wd) => {
+    t.lineWidth = Math.max(2, wd * k); t.beginPath();
+    pts.forEach(([dx, dy], i) => { const [px, py] = P(dx, dy); i ? t.lineTo(px, py) : t.moveTo(px, py); });
+    t.stroke();
+  };
+  t.lineCap = t.lineJoin = 'round'; t.strokeStyle = t.fillStyle = '#f2f2f2';
+  for (const s of [-1, 1]) {                                                    // noge: ena stoji, druga je dvignjena
+    const ph = Math.sin(phase + (s > 0 ? 0 : Math.PI)), lift = Math.max(0, ph);
+    limb([[s * 5, -50], [s * (7 + lift * 3), -28 - lift * 7], [s * (7 + lift * 2), -3 - lift * 20]], 11);
+  }
+  for (const s of [-1, 1]) {                                                    // roke: nasprotno nihanje, pokrčene
+    const ph = s * sw;
+    limb([[s * 12, -80], [s * (16 + 3 * Math.abs(ph)), -66 - ph * 3], [s * (10 - ph * 5), -57 - Math.abs(ph) * 7]], 6.5);
+  }
+  const sh = sw * 2;                                                            // trup: trapez z rahlim sukanjem
+  t.beginPath(); [[-13 + sh, -83], [13 + sh, -83], [8, -48], [-8, -48]].forEach(([dx, dy], i) => { const [px, py] = P(dx, dy); i ? t.lineTo(px, py) : t.moveTo(px, py); });
+  t.closePath(); t.fill(); t.lineWidth = 5 * k; t.stroke();
+  limb([[sh * 0.5, -83], [sh * 0.5, -87]], 6);                                  // vrat
+  t.beginPath(); const [hx, hy] = P(sh * 0.4, -94); t.arc(hx, hy, 8 * k, 0, 7); t.fill();
+  g.save(); g.globalAlpha = alpha; g.shadowColor = '#ffffff'; g.shadowBlur = Math.max(8, h * 0.25);
+  g.drawImage(GCV, x - cx, feet - cy);
+  g.shadowBlur = 0; g.globalAlpha = Math.min(1, alpha + 0.1);
+  g.font = `600 ${Math.max(11, Math.min(20, h * 0.16))}px system-ui`; g.textAlign = 'center';
+  g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#000000b0'; g.strokeText(label, x, feet - 112 * k); g.fillStyle = '#e8e8e8'; g.fillText(label, x, feet - 112 * k);
+  g.restore();
+}
+
+function startGhosts() {
+  stopGhosts();
+  const cv = $('ghosts'), g = cv.getContext('2d');
+  const frame = (ts) => {
+    state.ghostRaf = requestAnimationFrame(frame);
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    g.clearRect(0, 0, W, H);
+    const gd = state.ghostData;
+    if (!gd || !$('showGhost').checked) return;
+    const dt = Math.min((performance.now() - gd.at) / 1000, 1);        // gladko med osvežitvami (4 Hz)
+    const list = gd.others.map((o) => ({ ...o, gap: (o.dist + o.v * dt) - (gd.me + gd.meV * dt) }))
+      .map((o) => ({ ...o, view: ghostView(o.gap) })).filter((o) => o.view);
+    list.sort((a, b) => b.gap - a.gap).forEach((o, i) => {            // najdaljši najprej (zadaj), bližnji čez njih; več tekmecev razporedimo vodoravno
+      const lane = [0, -1, 1, -2, 2][i % 5], x = W / 2 + lane * W * 0.1 * (0.4 + 2 * o.view.h);
+      ghostFigure(g, x, o.view.feet * H, o.view.h * H, o.dist / 2.4 * Math.PI * 2, o.view.alpha, `${o.name} +${Math.round(o.gap)} m`);
+    });
+  };
+  state.ghostRaf = requestAnimationFrame(frame);
+}
+function stopGhosts() {
+  if (state.ghostRaf) cancelAnimationFrame(state.ghostRaf); state.ghostRaf = null;
+  const cv = $('ghosts'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+}
+
+function speak(text) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(text.replace(/^[^\p{L}]+/u, '')); u.lang = 'sl-SI'; u.rate = 1.05;
+    speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+function drawProfile(cv, route, dist, others, events) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const prof = route.profile(160);
+  const lo = Math.min(...prof), hi = Math.max(...prof), span = Math.max(hi - lo, 10);
+  const Y = (e) => H - 8 - (e - lo) / span * (H - 16);
+  const X = (d) => W * Math.min(Math.max(d / route.length, 0), 1);
+  const area = () => { g.beginPath(); g.moveTo(0, H); prof.forEach((e, i) => g.lineTo(W * i / (prof.length - 1), Y(e))); g.lineTo(W, H); g.closePath(); };
+  area(); g.fillStyle = '#ffffff2e'; g.fill();
+  g.save(); g.beginPath(); g.rect(0, 0, X(dist), H); g.clip(); area();                  // pretečeni del v barvi
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffab40cc'); gr.addColorStop(1, '#ffab4022'); g.fillStyle = gr; g.fill(); g.restore();
+  g.beginPath(); prof.forEach((e, i) => (i ? g.lineTo(W * i / (prof.length - 1), Y(e)) : g.moveTo(0, Y(e)))); g.strokeStyle = '#ffffffaa'; g.lineWidth = 2; g.stroke();
+  (others || []).forEach((o) => { g.fillStyle = o.color; g.fillRect(X(o.dist) - 3, 0, 6, H); });
+  g.strokeStyle = '#ffab40'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(dist), 0); g.lineTo(X(dist), H); g.stroke();
+}
+
+// ============================================================ zagon
+// ============================================================ TV: upravljanje z daljincem (puščice, OK, Nazaj)
+let remoteMode = false;                          // samodejno: zaznamo puščice daljinca (tudi brez kljukice TV način)
+const isTv = () => remoteMode || document.documentElement.classList.contains('tv');
+const FIELD_SEL = '#home input:not([type=checkbox]):not([type=range]):not([type=file]), #home textarea';
+/** Daljinec: polja so samo za branje (brez tipkovnice); OK ali klik odpre urejevalnik v aplikaciji. */
+function applyTv() {
+  const on = $('tvMode').checked;
+  document.documentElement.classList.toggle('tv', on);
+  document.querySelectorAll(FIELD_SEL).forEach((el) => {
+    if (isTv()) { el.readOnly = true; el.inputMode = 'none'; } else { el.readOnly = false; el.removeAttribute('inputmode'); }
+  });
+}
+function setRemote(on) { if (remoteMode !== on) { remoteMode = on; applyTv(); } }
+['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.isTrusted) setRemote(false); }, true));
+
+// ============================================================ urejevalnik polj (brez sistemske tipkovnice)
+const FIELD_TITLES = { oppName: 'Ime tekmeca', oppPace: 'Tempo tekmeca (m:ss na km)', goalTime: 'Ciljni čas (m:ss)', goalValue: 'Vrednost cilja', progMax: 'Največja hitrost programa (km/h)', progText: 'Program', rndFrom: 'Naključni tekmeci: tempo od (m:ss na km)', rndTo: 'Naključni tekmeci: tempo do (m:ss na km)' };
+const ed = { el: null, kind: '', buf: '', fresh: false, hist: false, ignorePop: false };
+function fieldTitle(el) {
+  if (FIELD_TITLES[el.id]) return FIELD_TITLES[el.id];
+  const l = document.querySelector(`label[for="${el.id}"]`); return (l ? l.textContent : el.placeholder || el.id).replace(/:\s*$/, '').trim();
+}
+function edRender() { $('feVal').textContent = ed.buf === '' ? '0' : ed.buf; }
+function openEditor(el, opts = {}) {
+  ed.done = opts.done || null; ed.el = el; ed.kind = el.type === 'number' ? 'number' : ['oppPace', 'goalTime', 'rndFrom', 'rndTo'].includes(el.id) ? 'time' : 'text';
+  $('feTitle').textContent = opts.title || fieldTitle(el);
+  const keypad = ed.kind !== 'text';
+  $('feVal').hidden = !keypad; $('fePad').hidden = !keypad; $('feStep').hidden = !(ed.kind === 'number' || ['oppPace', 'rndFrom', 'rndTo'].includes(el.id)); $('feTa').hidden = keypad;
+  if (keypad) {
+    ed.buf = el.value; ed.fresh = true;
+    const step = +el.step || 1, dec = ed.kind === 'number' && step < 1;
+    const sep = $('feSep'); sep.textContent = ed.kind === 'time' ? ':' : '.'; sep.disabled = !(dec || ed.kind === 'time'); sep.style.visibility = sep.disabled ? 'hidden' : 'visible';
+    const f = (x) => (x >= 0 ? '+' : '−') + String(+Math.abs(x).toFixed(3)).replace('.', ',');
+    if (ed.kind === 'number') { $('feM10').textContent = f(-10 * step); $('feM1').textContent = f(-step); $('feP1').textContent = f(step); $('feP10').textContent = f(10 * step); }
+    else { $('feM10').textContent = '−10 s'; $('feM1').textContent = '−1 s'; $('feP1').textContent = '+1 s'; $('feP10').textContent = '+10 s'; }
+    edRender();
+  } else { $('feTa').rows = el.tagName === 'TEXTAREA' ? 5 : 1; $('feTa').value = el.value; }
+  $('fieldEd').hidden = false;
+  try { history.pushState({ ed: 1 }, ''); ed.hist = true; } catch (_) { ed.hist = false; }
+  setTimeout(() => { if (keypad) $('fePad').querySelector('[data-k="5"]').focus({ focusVisible: true }); else { $('feTa').focus(); $('feTa').setSelectionRange(0, 0); } }, 30);
+}
+function closeEditor(confirm, fromPop = false) {
+  if ($('fieldEd').hidden) return;
+  const el = ed.el;
+  if (confirm) {
+    let v = ed.kind === 'text' ? $('feTa').value.replace(/\n/g, el.tagName === 'TEXTAREA' ? '\n' : ' ') : ed.buf;
+    if (ed.kind === 'number') { let n = parseFloat(String(v).replace(',', '.')); if (isNaN(n)) n = parseFloat(el.value) || 0; if (el.min !== '') n = Math.max(n, +el.min); if (el.max !== '') n = Math.min(n, +el.max); v = String(n); }
+    el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  $('fieldEd').hidden = true;
+  if (ed.hist && !fromPop) { ed.ignorePop = true; try { history.back(); } catch (_) { ed.ignorePop = false; } }
+  ed.hist = false; const done = ed.done; ed.done = null;
+  if (done) done(!!confirm); else setTimeout(() => { try { el.focus({ focusVisible: true }); } catch (_) {} }, 0);
+}
+function edKey(k) {
+  if (k === 'sep') k = ed.kind === 'time' ? ':' : '.';
+  if (k === 'bk') ed.buf = ed.buf.slice(0, -1);
+  else {
+    if (k === '.' && ed.buf.includes('.')) return;
+    if (k === ':' && ed.buf.includes(':') && (ed.buf.match(/:/g) || []).length >= 2) return;
+    if (ed.fresh) ed.buf = ''; if (ed.buf.length < 8) ed.buf += k;
+  }
+  ed.fresh = false; edRender();
+}
+function edStep(mult) {
+  if (ed.kind === 'time') {                                   // tempo: ±sekunde na km
+    const sec = Math.min(Math.max((parsePace(ed.buf) || 330) + mult, PACE_MIN), PACE_MAX);
+    ed.buf = fmtPaceSec(sec); ed.fresh = true; edRender(); return;
+  }
+  const el = ed.el, step = +el.step || 1; let n = (parseFloat(ed.buf.replace(',', '.')) || 0) + mult * step;
+  if (el.min !== '') n = Math.max(n, +el.min); if (el.max !== '') n = Math.min(n, +el.max);
+  ed.buf = String(+n.toFixed(3)); ed.fresh = true; edRender();
+}
+$('fePad').onclick = (e) => { const b = e.target.closest('button'); if (b) edKey(b.dataset.k); };
+$('feM10').onclick = () => edStep(-10); $('feM1').onclick = () => edStep(-1); $('feP1').onclick = () => edStep(1); $('feP10').onclick = () => edStep(10);
+$('feOk').onclick = () => closeEditor(true); $('feCancel').onclick = () => closeEditor(false);
+document.addEventListener('click', (e) => {                                  // klik / OK na polju (v načinu daljinca) odpre urejevalnik
+  const t = e.target.closest && e.target.closest(FIELD_SEL);
+  if (t && isTv() && $('fieldEd').hidden) { e.preventDefault(); t.blur(); openEditor(t); }
+}, true);
+/** Tipke v urejevalniku; true = obdelano. */
+function editorKey(e) {
+  if (e.key === 'Escape') { closeEditor(false); e.preventDefault(); return true; }
+  const t = e.target;
+  if (t === $('feTa')) {
+    const multi = ed.el.tagName === 'TEXTAREA';
+    if (e.key === 'Enter' && !multi) { closeEditor(true); e.preventDefault(); return true; }
+    if (e.key === 'ArrowUp' && multi && t.selectionStart === 0) { e.preventDefault(); return true; }
+    if (e.key === 'ArrowDown' && (!multi || t.selectionEnd === t.value.length)) { $('feOk').focus({ focusVisible: true }); e.preventDefault(); return true; }
+    return true;                                                              // ostalo (črke, ←/→ po besedilu) pusti polju
+  }
+  if (ed.kind !== 'text') {
+    if (/^[0-9]$/.test(e.key)) { edKey(e.key); e.preventDefault(); return true; }
+    if (e.key === 'Backspace') { edKey('bk'); e.preventDefault(); return true; }
+    if ((e.key === '.' || e.key === ',') && !$('feSep').disabled) { edKey('sep'); e.preventDefault(); return true; }
+  }
+  return false;
+}
+
+// ============================================================ velikost prikaza (HUD)
+const HUD_IDS = ['Stats', 'Map', 'Hints', 'Board', 'Prof'];
+function applyHud() {
+  const root = document.documentElement;
+  for (const id of HUD_IDS) {
+    const v = +$('hud' + id).value; $('hud' + id + 'V').textContent = v + ' %';
+    root.style.setProperty('--hud-' + id.toLowerCase(), String(Math.max(v, 10) / 100));
+  }
+  $('ride').classList.toggle('noMap', +$('hudMap').value === 0);
+}
+function hudAll(delta) {
+  for (const id of HUD_IDS) { const el = $('hud' + id), v = +el.value; if (id === 'Map' && v === 0) continue; el.value = Math.min(Math.max(v + delta, +el.min), +el.max); }
+  applyHud(); saveSettings();
+}
+HUD_IDS.forEach((id) => { $('hud' + id).addEventListener('input', applyHud); $('hud' + id).addEventListener('change', saveSettings); });
+$('hudMinus').onclick = () => hudAll(-10); $('hudPlus').onclick = () => hudAll(10);
+
+$('tvMode').addEventListener('change', applyTv);
+if (/[?&#]tv(\b|=1)/.test(location.search + location.hash)) { $('tvMode').checked = true; saveSettings(); }
+const FOCUS_SEL = 'summary, button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), a[href]';
+function focusRoot() { return !$('exitAsk').hidden ? $('exitAsk') : !$('fieldEd').hidden ? $('fieldEd') : !$('summary').hidden ? $('summary') : state.ctl ? $('ride') : $('home'); }
+function focusables() {
+  return [...focusRoot().querySelectorAll(FOCUS_SEL)].filter((el) => {
+    const r = el.getBoundingClientRect();
+    const d = el.closest('details');                                            // vsebina zaprtega sklopa ni dosegljiva (le njegov naslov)
+    if (d && !d.open && el.tagName !== 'SUMMARY') return false;
+    if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) return false;
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+  });
+}
+/** Navigacija po vrsticah: gor/dol skoči v najbližjo vrstico (v njej najbližji po vodoravni legi), levo/desno po isti vrstici. */
+function moveFocus(dir) {
+  const list = focusables(); if (!list.length) return false;
+  const cur = list.includes(document.activeElement) ? document.activeElement : null;
+  if (!cur) { list[0].focus({ focusVisible: true }); return true; }
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  const tol = Math.max(14, a.height * 0.6), horiz = dir === 'left' || dir === 'right';
+  const cands = [];
+  for (const el of list) {
+    if (el === cur) continue;
+    const b = el.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay;
+    if (horiz) { if (Math.abs(dy) <= tol && (dir === 'right' ? dx > 1 : dx < -1)) cands.push({ el, d: Math.abs(dx) }); }
+    else if (dir === 'down' ? dy > tol : dy < -tol) cands.push({ el, dy: Math.abs(dy), d: Math.abs(dx) });
+  }
+  if (!cands.length) {                                                       // na vrhu: gor skoči na Začni (spodnja vrstica)
+    if (dir === 'up' && focusRoot() === $('home') && !$('startBtn').disabled && cur !== $('startBtn')) { $('startBtn').focus({ focusVisible: true }); return true; }
+    return false;
+  }
+  let best;
+  if (horiz) best = cands.reduce((m, c) => (c.d < m.d ? c : m));
+  else {
+    const row = Math.min(...cands.map((c) => c.dy));
+    best = cands.filter((c) => c.dy <= row + tol).reduce((m, c) => (c.d < m.d ? c : m));
+  }
+  best.el.focus({ focusVisible: true }); best.el.scrollIntoView({ block: 'center', inline: 'nearest' });
+  return true;
+}
+document.addEventListener('focusout', (e) => { if (e.target.dataset) delete e.target.dataset.edit; });
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.isTrusted && (e.key.startsWith('Arrow') || e.key === 'Enter') && $('fieldEd').hidden) setRemote(true);
+  const t = e.target, tag = t.tagName, type = t.type || '';
+  const isField = (tag === 'TEXTAREA') || (tag === 'INPUT' && !['checkbox', 'range', 'button', 'file'].includes(type));
+  if (e.key === 'Enter' && tag === 'INPUT' && type === 'checkbox') { e.preventDefault(); t.click(); return; }
+  if (!$('exitAsk').hidden && e.key === 'Escape') { hideExitAsk(); e.preventDefault(); return; }
+  if (!$('fieldEd').hidden && editorKey(e)) return;
+  if (e.key === 'Enter' && isField && isTv()) { e.preventDefault(); t.blur(); openEditor(t); return; }   // OK na polju: urejevalnik
+  if (['MediaPlayPause', 'MediaPlay', 'Play'].includes(e.key) && !state.ctl && focusRoot() === $('home') && !$('startBtn').disabled) {
+    e.preventDefault(); $('startBtn').focus({ focusVisible: true }); return;          // tipka Play na daljincu: na gumb Začni
+  }
+  if ((e.key === 'Enter' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') && state.ctl && $('summary').hidden && $('exitAsk').hidden) {   // med tekom: OK na videu = Pavza
+    const ae = document.activeElement, onBtn = ae && ae.closest && ae.closest('#buttons');
+    if (!onBtn || e.key !== 'Enter') { e.preventDefault(); if (!e.repeat) $('stopBtn').click(); return; }
+  }
+  const dir = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down', ArrowUp: 'up' }[e.key];
+  if (!dir) return;
+  if (tag === 'INPUT' && type === 'range' && (dir === 'left' || dir === 'right')) return;   // drsnik
+  if (state.ctl && $('summary').hidden) {                                         // med vožnjo
+    const onBtn = document.activeElement && document.activeElement.closest && document.activeElement.closest('#buttons');
+    const sim = state.link instanceof SimLink;                                    // simulacija: gor/dol = hitrost
+    if (!onBtn) {
+      if (dir === 'left') { speedAdj(-0.1); e.preventDefault(); }
+      else if (dir === 'right') { speedAdj(0.1); e.preventDefault(); }
+      else if (dir === 'up' && !sim) { $('stopBtn').focus({ focusVisible: true }); e.preventDefault(); }
+      return;
+    }
+    e.preventDefault();
+    if (dir === 'down') document.activeElement.blur(); else if (dir !== 'up') moveFocus(dir);
+    return;
+  }
+  if (moveFocus(dir)) e.preventDefault();
+});
+// Tipka Nazaj na televiziji: med vožnjo ne zapusti strani, drugi pritisk (v 3 s) konča vadbo.
+let histDepth = 0, leaving = false;                  // koliko zgodovinskih vnosov smo dodali (za izhod iz aplikacije)
+{ const _push = history.pushState.bind(history); history.pushState = (...a) => { histDepth++; return _push(...a); }; }
+/** Chrome preskoči zgodovinske vnose, dodane brez uporabnikove kretnje, zato zaščitni vnos dodamo ob pritisku tipke/kliku (le en naenkrat). */
+let guardFresh = false;
+function ensureGuard() { if (guardFresh) return; try { history.pushState({ home: 1 }, ''); guardFresh = true; } catch (_) {} }
+['keydown', 'pointerdown', 'click', 'touchstart'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.isTrusted) ensureGuard(); }, true));
+let askPrevFocus = null;
+function showExitAsk() { askPrevFocus = document.activeElement; $('exitAsk').hidden = false; setTimeout(() => $('exitNo').focus({ focusVisible: true }), 30); }
+function hideExitAsk() { $('exitAsk').hidden = true; try { askPrevFocus && askPrevFocus.focus({ focusVisible: true }); } catch (_) {} }
+$('exitNo').onclick = hideExitAsk;
+$('exitYes').onclick = () => {
+  leaving = true; const n = histDepth; histDepth = 0;
+  try { window.close(); } catch (_) {}
+  try { history.go(-n); } catch (_) {}
+  setTimeout(() => { try { history.back(); } catch (_) {} }, 200);                  // nazadnje še en korak: iz strani ven
+};
+let backArmed = 0;
+function armBack() { try { history.pushState({ dt: 1 }, ''); } catch (_) {} }
+window.addEventListener('popstate', () => {
+  if (leaving) return;
+  histDepth = Math.max(0, histDepth - 1); guardFresh = false;
+  if (ed.ignorePop) { ed.ignorePop = false; return; }
+  if (!$('fieldEd').hidden) { closeEditor(false, true); return; }
+  if (!$('summary').hidden) { $('sumClose').click(); return; }
+  if (!state.ctl) {                                                              // domov: Nazaj vpraša, namesto da bi aplikacija kar izginila
+    ensureGuard();
+    if ($('exitAsk').hidden) showExitAsk(); else hideExitAsk();
+    return;
+  }
+  const now = Date.now();
+  if (now - backArmed < 3000) { backArmed = 0; $('exitBtn').click(); return; }
+  backArmed = now; armBack();
+  $('toast').textContent = 'Pritisni Nazaj še enkrat za konec vadbe'; $('toast').className = 'hint down'; state.toastUntil = performance.now() + 3000;
+});
+
+loadSettings(); updateMapNote(); applyTv(); renderOpps(); renderHistory(); refresh();
+if ($('tvMode').checked) $('videoBtn').focus({ focusVisible: true });
+(async () => {                                                                         // ali si brskalnik sploh lahko kaj zapomni v tem načinu odpiranja?
+  let ok = true;
+  try { localStorage.setItem('domyos-trail:t', '1'); localStorage.removeItem('domyos-trail:t'); await DB.getAll('routes'); } catch (_) { ok = false; }
+  if (location.origin === 'null' || location.protocol === 'content:') ok = false;
+  if (!ok) { $('storeWarn').hidden = false; $('storeWarn').textContent = `Brskalnik v tem načinu odpiranja (${location.protocol}) ne dovoli shranjevanja: poti, nastavitve in zgodovina se ne bodo zapomnile. Datoteko odpri neposredno v Chromu z naslovom file:///… ali prek strežnika.`; }
+  else { try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {} storeStatus('shranjevanje deluje'); }
+})();
+renderSaved().then(autoLoadLast);
+rememberedDevice().then((d) => { if (d && !state.device) showDevice(d); });
+/** TV način: ob prvem pritisku tipke ali kliku se aplikacija razširi čez cel zaslon (brskalnik zahteva uporabnikovo kretnjo). */
+let fsTried = false;
+['keydown', 'click'].forEach((ev) => document.addEventListener(ev, (e) => {
+  if (fsTried || !e.isTrusted || !document.documentElement.classList.contains('tv') || document.fullscreenElement) return;
+  fsTried = true; document.documentElement.requestFullscreen().catch(() => {});
+}, true));
+</script>
+</body>
+</html>
