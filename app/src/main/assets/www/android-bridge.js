@@ -123,6 +123,22 @@
     try { Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true, writable: true }); } catch (_) { window.speechSynthesis = synth; }
   }
 
+  // ---------- video: aplikacija si zapomni datoteko in jo predvaja neposredno z ključa/mape
+  if (window.AndroidApp && AndroidApp.pickMedia) {
+    var aseq = 0, apend = new Map();
+    window.__app = { _res: function (id, ok, data) { var p = apend.get(id); if (!p) return; apend.delete(id); if (ok) p.res(data); else p.rej(err(data && data.name, data && data.message)); } };
+    window.AndroidMedia = {
+      pick: function (kind, lang) {
+        return new Promise(function (res, rej) {
+          var id = 'm' + (++aseq); apend.set(id, { res: res, rej: rej });
+          try { AndroidApp.pickMedia(id, kind || 'video', lang || 'en'); } catch (e) { apend.delete(id); rej(e); }
+        });
+      },
+      url: function (uri) { return '/__media?u=' + encodeURIComponent(uri); },
+      ok: function (uri) { try { return !!AndroidApp.mediaOk(uri); } catch (_) { return false; } },
+    };
+  }
+
   // ---------- »Zapri aplikacijo« zapre aplikacijo
   window.close = function () { try { AndroidApp.exit(); } catch (_) {} };
 })();

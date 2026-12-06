@@ -276,6 +276,31 @@
   html.light .ht { background: #00000006; } html.light .ferr { color: #c62828; }
   html.light .grid2 > div { background: #f6f7f9; border-color: #e5e7eb; } html.light .chart h4 { color: #555; }
   @media (max-width: 760px) { .rc-top { grid-template-columns: 1fr 1fr; } .rc-stats { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } .picks { grid-template-columns: 1fr; } }
+
+  /* nadaljuj zadnjo pot */
+  .resume { display: grid; grid-template-columns: 150px 1fr auto; gap: 18px; align-items: center; border-color: #ffab4055; }
+  .resume .rs-thumb { width: 150px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0c0d10; display: flex; align-items: center; justify-content: center; color: #555; }
+  .resume .rs-thumb img { width: 100%; height: 100%; object-fit: cover; } .resume .rs-thumb .i { width: 30px; height: 30px; }
+  .resume b { display: block; font-size: 20px; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .resume .rs-info { min-width: 0; } .resume .muted { font-variant-numeric: tabular-nums; }
+  html.light .resume .rs-thumb { background: #e5e7eb; }
+  @media (max-width: 600px) { .resume { grid-template-columns: 1fr; } .resume .rs-thumb { width: 100%; } }
+  /* gumbi med tekom se skrijejo */
+  #buttons, #status { transition: opacity .4s, transform .4s; }
+  #ride.idle #buttons { opacity: 0; transform: translateY(14px); pointer-events: none; }
+  #ride.idle #status { opacity: 0; }
+  #ride.idle { cursor: none; }
+  /* zaslon v cilju */
+  #finishBox { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; background: radial-gradient(closest-side, #0009, #0000); }
+  .fb-card { text-align: center; padding: 26px 46px; border-radius: 24px; background: #0b0c10d0; border: 1px solid #ffffff2b; backdrop-filter: blur(16px); box-shadow: 0 20px 60px #000a; animation: fbIn .5s ease-out; }
+  .fb-card.pb { border-color: #ffab40; box-shadow: 0 0 0 4px #ffab4033, 0 20px 60px #000a; }
+  .fb-flag .i { width: 46px; height: 46px; color: var(--acc); margin: 0; }
+  .fb-t { font-size: 22px; letter-spacing: .2em; text-transform: uppercase; color: #ccc; margin-top: 4px; }
+  .fb-time { font-size: 72px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .fb-place { font-size: 26px; font-weight: 700; color: var(--acc); margin-top: 4px; }
+  .fb-rec { font-size: 18px; color: #ddd; margin-top: 8px; } .fb-card.pb .fb-rec { color: var(--acc); font-weight: 700; }
+  @keyframes fbIn { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  html.tv #finishBox { zoom: 1.3; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -316,7 +341,7 @@
   <header class="hero">
     <div>
       <h1><span class="logo"><svg class="i" aria-hidden="true"><use href="#i-mtn"/></svg></span> Domyos <span>Trail</span></h1>
-      <p class="muted">Video in GPX pot, sinhronizirana s hitrostjo tekaške steze Domyos T540C.
+      <p class="muted">Video in GPX pot, sinhronizirana s hitrostjo tekaške steze (Domyos T540C ali steza s standardom FTMS).
         Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.</p>
     </div>
     <div class="heroopts">
@@ -325,6 +350,16 @@
       <label class="opt tvopt"><input id="tvMode" type="checkbox"><span><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg> TV način<small>večji prikaz, daljinec</small></span></label>
     </div>
   </header>
+
+  <section class="sec resume" id="resumeBox" hidden>
+    <div class="rs-thumb" id="resumeThumb"></div>
+    <div class="rs-info">
+      <div class="sub" style="margin:0 0 2px">Nadaljuj zadnjo pot</div>
+      <b id="resumeTitle"></b>
+      <div class="muted" id="resumeMeta"></div>
+    </div>
+    <button id="resumeBtn" class="primary big"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Naloži</button>
+  </section>
 
   <section class="sec">
     <h2><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-route"/></svg></span>Pot in video <span class="tag req">obvezno</span></h2>
@@ -504,6 +539,7 @@
   <div id="hints"><div id="hTerrain" class="hint"></div><div id="hTurn" class="hint"></div><div id="hRun" class="hint"></div><div id="toast" class="hint"></div></div>
   <div id="prog" hidden><div class="ps"></div><div class="pn"></div><div class="bar"><i></i></div><div class="pg"></div></div>
   <div id="pauseBox" hidden></div>
+  <div id="finishBox" hidden></div>
   <div id="status"><span id="statusMsg"></span> <span id="nudgeInfo"></span></div>
   <div id="bottom">
     <canvas id="profile" width="1600" height="112"></canvas>
@@ -704,6 +740,44 @@ class PacketAssembler {
     return { status: v, ack };
   }
 }
+
+// ---------- FTMS (standardni Bluetooth protokol za fitnes naprave) ----------
+const FTMS_SERVICE = 0x1826, FTMS_TREADMILL_DATA = 0x2acd, FTMS_CONTROL_POINT = 0x2ad9, FTMS_STATUS = 0x2ada;
+
+/** Paket »Treadmill Data« (0x2ACD) -> stanje; polja so prisotna glede na zastavice (bit 0 = 0 pomeni, da je hitrost prisotna). */
+function parseTreadmillData(u8) {
+  const b = u8 instanceof Uint8Array ? u8 : Uint8Array.from(u8);
+  if (b.length < 2) return null;
+  const flags = b[0] | (b[1] << 8);
+  let i = 2;
+  const u16 = () => { const v = b[i] | (b[i + 1] << 8); i += 2; return v; };
+  const s16 = () => { const v = u16(); return v > 0x7fff ? v - 0x10000 : v; };
+  const u24 = () => { const v = b[i] | (b[i + 1] << 8) | (b[i + 2] << 16); i += 3; return v; };
+  const out = { speedKmh: null, inclinePct: null, distanceKm: null, kcal: null, heartRate: 0, elapsedS: null };
+  try {
+    if (!(flags & 1)) out.speedKmh = u16() / 100;
+    if (flags & (1 << 1)) i += 2;                                     // povprečna hitrost
+    if (flags & (1 << 2)) out.distanceKm = u24() / 1000;
+    if (flags & (1 << 3)) { out.inclinePct = s16() / 10; i += 2; }    // naklon + kot rampe
+    if (flags & (1 << 4)) i += 4;                                     // pozitivni in negativni vzpon
+    if (flags & (1 << 5)) i += 1;                                     // trenutni tempo
+    if (flags & (1 << 6)) i += 1;                                     // povprečni tempo
+    if (flags & (1 << 7)) { out.kcal = u16(); i += 3; }               // energija: skupaj, na uro, na minuto
+    if (flags & (1 << 8)) out.heartRate = b[i++];
+    if (flags & (1 << 9)) i += 1;                                     // MET
+    if (flags & (1 << 10)) out.elapsedS = u16();
+  } catch (_) { /* kratek paket: vrnemo, kar smo prebrali */ }
+  return out;
+}
+/** Ukazi nadzorne točke FTMS (0x2AD9). */
+const ftmsCmd = {
+  requestControl: () => Uint8Array.from([0x00]),
+  start: () => Uint8Array.from([0x07]),
+  stop: () => Uint8Array.from([0x08, 0x01]),
+  pause: () => Uint8Array.from([0x08, 0x02]),
+  speed: (kmh) => { const v = clampInt(Math.round(kmh * 100), 0, 0xffff); return Uint8Array.from([0x02, v & 0xff, v >> 8]); },
+  incline: (pct) => { let v = Math.round(pct * 10); v = clampInt(v, -32768, 32767); if (v < 0) v += 0x10000; return Uint8Array.from([0x03, v & 0xff, v >> 8]); },
+};
 
 // ---------- GPX pot ----------
 function haversine(la1, lo1, la2, lo2) {
@@ -1198,7 +1272,7 @@ class PauseDetector {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { tr, EN, runnerPace, parseProgram, ProgramRunner, rampSpeed, segmentAnnouncement, parseGoalTime, goalStatus, PauseDetector, mmss, treadmillIncline, spokenDuration, kmAnnouncement, ghostView, routeEvents, terrainHints, nearbyRunner, runnerText, mercatorPx, runningPowerW, paceRunner, ghostRunner, raceStandings, placement, parseHeartRate, summarize, toTcx, checksum, chunksOf, noOpCmd, stopCmd, speedInclineCmd, fanCmd, displayCmd, initSequence,
+  module.exports = { parseTreadmillData, ftmsCmd, tr, EN, runnerPace, parseProgram, ProgramRunner, rampSpeed, segmentAnnouncement, parseGoalTime, goalStatus, PauseDetector, mmss, treadmillIncline, spokenDuration, kmAnnouncement, ghostView, routeEvents, terrainHints, nearbyRunner, runnerText, mercatorPx, runningPowerW, paceRunner, ghostRunner, raceStandings, placement, parseHeartRate, summarize, toTcx, checksum, chunksOf, noOpCmd, stopCmd, speedInclineCmd, fanCmd, displayCmd, initSequence,
                      parseStatus, PacketAssembler, makeRoute, RouteSync, hex, haversine };
 }
 </script>
@@ -1366,6 +1440,118 @@ class DomyosLink {
   }
 }
 
+/** Steza s standardnim protokolom FTMS (Fitness Machine Service). Enak vmesnik kot DomyosLink. */
+class FtmsLink {
+  constructor(device, { maxIncline = 10, onStatus, onMessage, getHr = () => 0 }) {
+    Object.assign(this, { device, maxIncline, onStatus, onMessage, getHr });
+    this.connected = false; this.disposed = false; this.reconnecting = false; this.busy = false; this.controlled = false;
+    this.wantSpeed = null; this.wantIncline = null; this.lastSpeedSent = 0; this.lastInclineSent = 0;
+    this.last = null; this.cpWait = null; this.odoKm = 0; this.lastAt = performance.now(); this.kind = 'ftms';
+  }
+  async connect() {
+    this.onMessage(tr('Povezujem (FTMS) …', 'Connecting (FTMS) …'));
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnected());
+    await this.attach();
+    this.timer = setInterval(() => this.poll(), 300);
+  }
+  async attach() {
+    const server = await this.device.gatt.connect();
+    const svc = await server.getPrimaryService(FTMS_SERVICE);
+    this.data = await svc.getCharacteristic(FTMS_TREADMILL_DATA);
+    this.cp = await svc.getCharacteristic(FTMS_CONTROL_POINT);
+    this.data.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; this.onData(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+    this.cp.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; this.onCp(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+    await this.cp.startNotifications();
+    await this.data.startNotifications();
+    this.connected = true; this.controlled = false; this.busy = false;
+    const r = await this.cpSend(ftmsCmd.requestControl());
+    this.controlled = r === 1;
+    this.onMessage(this.controlled ? tr('Povezano (FTMS)', 'Connected (FTMS)') : tr('Povezano (FTMS), a steza ne dovoli nadzora: naklon nastavljaš ročno', 'Connected (FTMS), but the treadmill refuses control: set the incline manually'));
+  }
+  /** Ukaz nadzorni točki; počaka na odgovor (0x80) ali največ 1,5 s. Vrne kodo rezultata (1 = uspeh) ali 0. */
+  async cpSend(bytes) {
+    if (!this.connected) return 0;
+    const op = bytes[0];
+    const res = new Promise((resolve) => { this.cpWait = { op, resolve }; setTimeout(() => resolve(0), 1500); });
+    try { await (this.cp.writeValueWithResponse ? this.cp.writeValueWithResponse(bytes) : this.cp.writeValue(bytes)); }
+    catch (e) { this.cpWait = null; if (!this.disposed) this.onMessage(tr('Napaka pri pisanju: ', 'Write error: ') + e); return 0; }
+    const r = await res; this.cpWait = null; return r;
+  }
+  onCp(b) { if (b[0] === 0x80 && this.cpWait && this.cpWait.op === b[1]) this.cpWait.resolve(b[2]); }
+  onData(b) {
+    const d = parseTreadmillData(b); if (!d) return;
+    const now = performance.now(), dt = (now - this.lastAt) / 1000; this.lastAt = now;
+    const prev = this.last || { speedKmh: 0, inclinePct: 0, kcal: 0, distanceKm: 0, heartRate: 0 };
+    const st = {
+      speedKmh: d.speedKmh !== null ? d.speedKmh : prev.speedKmh,
+      inclinePct: d.inclinePct !== null ? Math.max(0, d.inclinePct) : prev.inclinePct,
+      kcal: d.kcal !== null ? d.kcal : prev.kcal,
+      distanceKm: d.distanceKm !== null ? d.distanceKm : prev.distanceKm,
+      heartRate: d.heartRate || 0, fanLevel: 0, button: 0,
+    };
+    if (st.speedKmh > 0 && dt < 5) this.odoKm += st.speedKmh / 3600 * dt;
+    this.last = st;
+    this.onStatus(st);
+  }
+  requestIncline(pct) { this.wantIncline = Math.round(Math.min(Math.max(pct, 0), this.maxIncline) * 2) / 2; }
+  requestSpeed(kmh) { this.wantSpeed = Math.round(Math.min(Math.max(kmh, 0.5), 25) * 10) / 10; }
+  clearSpeed() { this.wantSpeed = null; }
+  get cmdIntervalS() { return 1.0; }
+  async poll() {
+    if (!this.connected || this.busy) return;
+    const st = this.last, now = performance.now();
+    if (!st || !(st.speedKmh > 0)) return;
+    let cmd = null;
+    if (this.wantSpeed !== null && Math.abs(this.wantSpeed - st.speedKmh) >= 0.09 && now - this.lastSpeedSent >= 1000) { this.lastSpeedSent = now; cmd = ftmsCmd.speed(this.wantSpeed); }
+    else if (this.wantIncline !== null && Math.abs(this.wantIncline - st.inclinePct) >= 0.25 && now - this.lastInclineSent >= 2500) { this.lastInclineSent = now; cmd = ftmsCmd.incline(this.wantIncline); }
+    if (!cmd) return;
+    this.busy = true;
+    try {
+      let r = await this.cpSend(cmd);
+      if (r === 5) { this.controlled = (await this.cpSend(ftmsCmd.requestControl())) === 1; if (this.controlled) r = await this.cpSend(cmd); }   // nadzor je bil izgubljen
+    } finally { this.busy = false; }
+  }
+  async stop() {
+    if (!this.connected) { this.onMessage(tr('NI POVEZAVE: ukaza za ustavitev ni mogoče poslati. Uporabi tipko Stop na konzoli!', 'NOT CONNECTED: the stop command cannot be sent. Use the Stop key on the console!')); return; }
+    while (this.busy) await sleep(50);
+    this.busy = true;
+    try { const r = await this.cpSend(ftmsCmd.pause()); if (r !== 1) await this.cpSend(ftmsCmd.stop()); } finally { this.busy = false; }
+  }
+  onDisconnected() { if (this.disposed) return; this.connected = false; this.reconnect(); }
+  async reconnect() {
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    for (let i = 1; i <= 40 && !this.disposed; i++) {
+      this.onMessage(tr(`Povezava prekinjena, poskušam znova (${i}) …`, `Connection lost, retrying (${i}) …`));
+      await sleep(Math.min(1000 * i, 5000));
+      if (this.disposed) break;
+      try { await this.attach(); this.onMessage(tr('Ponovno povezano', 'Reconnected')); this.reconnecting = false; return; } catch (_) { /* naslednji poskus */ }
+    }
+    this.reconnecting = false;
+    if (!this.disposed) this.onMessage(tr('Povezave ni mogoče obnoviti. Uporabi tipko Stop na konzoli.', 'Could not reconnect. Use the Stop key on the console.'));
+  }
+  async dispose() { this.disposed = true; clearInterval(this.timer); this.connected = false; try { this.device.gatt.disconnect(); } catch (_) {} }
+}
+
+/** Izbere protokol steze: Domyos (lastniški) ali FTMS. Zadnjo izbiro si zapomni za vsako napravo. */
+async function connectTreadmill(device, opts) {
+  const key = 'domyos-trail:proto:' + device.id;
+  let first = 'domyos';
+  try { first = localStorage.getItem(key) || ((device.name || '').startsWith('Domyos') ? 'domyos' : 'ftms'); } catch (_) {}
+  const make = (kind) => (kind === 'ftms' ? new FtmsLink(device, opts) : new DomyosLink(device, opts));
+  let link = make(first);
+  try { await link.connect(); }
+  catch (e) {
+    if (!(e && e.name === 'NotFoundError')) { try { await link.dispose(); } catch (_) {} throw e; }   // ni te storitve: poskusimo drug protokol
+    try { await link.dispose(); } catch (_) {}
+    await sleep(800);
+    link = make(first === 'ftms' ? 'domyos' : 'ftms');
+    await link.connect();
+  }
+  try { localStorage.setItem(key, link instanceof FtmsLink ? 'ftms' : 'domyos'); } catch (_) {}
+  return link;
+}
+
 /** Zunanji merilnik srčnega utripa (standardna storitev heart_rate). */
 class HrLink {
   constructor(device, { onHr, onMessage }) { this.device = device; this.onHr = onHr; this.onMessage = onMessage; this.disposed = false; }
@@ -1430,7 +1616,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (n, c = '') => `<svg class="i${c ? ' ' + c : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const fx = (x, d = 1) => { const t = (isFinite(x) ? x : 0).toFixed(d); return EN ? t : t.replace('.', ','); };           // slovenska decimalna vejica
-const STATIC_EN = {"Video in GPX pot, sinhronizirana s hitrostjo tekaške steze Domyos T540C. Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.": "Route video and GPX track, synced to the speed of a Domyos T540C treadmill. Start the belt with the Start key on the console; the app reads the speed and sets the incline.","Svetli način": "Light mode","izklopljeno = temni": "off = dark","TV način": "TV mode","večji prikaz, daljinec": "larger display, remote control","Jezik": "Language","Pot in video": "Route and video","obvezno": "required","GPX pot": "GPX route","izberi datoteko (mp4)": "choose a file (mp4)","izberi datoteko .gpx": "choose a .gpx file","ni videa": "no video","Začetni zamik videa (s)": "Video start offset (s)","Čas v videu, kjer se začne pot (preskoči uvodne napise). Med tekom ga popraviš s tipkama [ in ] za ±1 s.": "Time in the video where the route starts (skips intro titles). During the run, adjust it with the [ and ] keys by ±1 s.","Uporabi čase iz GPX": "Use GPX timestamps","video sledi ritmu, s katerim je bila pot posneta, namesto enakomerne hitrosti": "the video follows the pace at which the route was recorded instead of a constant speed","Shranjene poti": "Saved routes","Steza in naprave": "Treadmill and devices","Simulirana steza": "Simulated treadmill","brez naprave; hitrost s tipkama ↑ ↓": "no device; change speed with ↑ ↓","Poišči in poveži stezo": "Find and connect treadmill","Izberi drugo napravo": "Choose another device","Prikaži vse Bluetooth naprave": "Show all Bluetooth devices","če se steza ne pokaže na seznamu": "if the treadmill does not appear in the list","Največji naklon za stezo": "Maximum treadmill incline","Poveži merilnik utripa": "Connect heart rate monitor","neobvezno · pas ali zapestnica z oddajo utripa prek Bluetooth": "optional · chest strap or band that broadcasts heart rate over Bluetooth","Nastavitve steze": "Treadmill settings","Tvoja teža (kg)": "Your weight (kg)","za oceno moči": "for the power estimate","Ravna pot = naklon (%)": "Flat route = incline (%)","Običajno 1 %: nadomesti zračni upor, ki ga na stezi ni. Klanci s poti se prištejejo temu naklonu.": "Usually 1 %: it replaces the air resistance missing on a treadmill. Route gradients are added to this incline.","Upočasnitev ob ustavljanju (km/h na s)": "Slow-down rate when stopping (km/h per s)","Gumb »Pavza« (ali OK na daljincu) ustavlja postopoma s to hitrostjo; drugi pritisk ustavi takoj. Nadaljuješ s tipko Start na konzoli. Tipka Stop na konzoli vedno deluje takoj.": "The Pause button (or OK on the remote) slows down at this rate; a second press stops immediately. Resume with the Start key on the console. The console Stop key always works immediately.","Program in cilj": "Program and goal","neobvezno": "optional","Zapis programa": "Program syntax","Vsaka vrstica: trajanje (2:00, 5min, 90s, 400m, 1km), hitrost (12 ali tempo 5:00/km) in ime. Ponovitve: 6x(…; …). Hitrosti prilagodi sebi!": "Each line: duration (2:00, 5min, 90s, 400m, 1km), speed (12 or pace 5:00/km) and a name. Repeats: 6x(…; …). Adjust the speeds to yourself!","Program sam nastavlja hitrost steze": "The program sets the treadmill speed","previdno in počasi; če hitrost spremeniš na konzoli, program do naslednjega odseka miruje": "gently and gradually; if you change the speed on the console, the program pauses until the next segment","Največja hitrost programa (km/h)": "Maximum program speed (km/h)","Glasovna navodila programa in cilja": "Voice guidance for program and goal","odsek, odštevanje, cilj dosežen": "segment, countdown, goal reached","Cilj": "Goal","brez cilja": "no goal","razdalja (km)": "distance (km)","čas (min)": "time (min)","ciljni čas": "target time","Pri cilju z razdaljo lahko vpišeš še ciljni čas: med tekom vidiš, koliko si pred ali za načrtom. Steza se ob cilju ne ustavi sama.": "With a distance goal you can also enter a target time: during the run you see how far ahead of or behind plan you are. The treadmill does not stop by itself at the goal.","Virtualni tekmeci": "Virtual opponents","neobvezno · največ 6": "optional · max 6","Tekač z enakomernim tempom": "Runner at a steady pace","Dodaj tekača": "Add runner","Naključni tekmeci": "Random opponents","1 tekač": "1 runner","2 tekača": "2 runners","3 tekači": "3 runners","4 tekači": "4 runners","5 tekačev": "5 runners","tempo od": "pace from","do": "to","Dodaj naključne": "Add random","Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.": "Each gets a random name and a pace within the chosen range; during the run it varies slightly (speeds up, eases off) like a real runner.","Duh prejšnje vadbe": "Ghost of a previous workout","Dodaj duha": "Add ghost","Moj najboljši čas na poti": "My best time on this route","Na startu": "On the start line","Odstrani vse": "Remove all","Tekmeci na vzponih upočasnijo": "Opponents slow down on climbs","nastavljeni tempo velja za ravnino": "the set pace applies to flat ground","Duhci tekmecev na videu": "Opponent ghosts on the video","svetle sive figure pred tabo, ko je tekmec v bližini": "light grey figures ahead of you when an opponent is close","Med tekom": "During the run","namigi · glas": "hints · voice","Obvestila na zaslonu": "On-screen hints","hrib ali spust čez 50 m, zavoji, tekmec 20 m pred/za mano, prehitevanje": "climb or descent in 50 m, turns, opponent 20 m ahead/behind, overtaking","Glasovni klic po vsakem kilometru": "Voice call after every kilometer","čas, utrip, mesto; deluje tudi brez drugih namigov": "time, heart rate, position; works even without other hints","Glasovna obvestila": "Voice announcements","govor brskalnika; slovenski glas je odvisen od sistema": "browser speech; the available voice depends on the system","Vir ploščic zemljevida": "Map tile source","Prazno = OpenStreetMap. Ta ploščice dovoli samo, ko je aplikacija odprta prek strežnika (http:// ali https://), ker zahteva glavo Referer, ki je brskalnik pri datoteki (file://) ne pošlje. Lasten vir: naslov z {z}, {x} in {y}, npr. od MapTiler ali Thunderforest z brezplačnim ključem, recimo https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=TVOJ_KLJUČ": "Empty = OpenStreetMap. It only serves tiles when the app is opened via a server (http:// or https://), because it requires a Referer header that the browser does not send for a file (file://). Custom source: an address with {z}, {x} and {y}, e.g. from MapTiler or Thunderforest with a free key, such as https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=YOUR_KEY","Ob koncu poti se steza samodejno postopoma ustavi in vadba se konča.": "At the end of the route the treadmill slows down and stops automatically and the workout ends.","Velikost prikaza": "Display size","med tekom": "during the run","Spreminjaš lahko tudi med tekom (gumba »Prikaz −/+«, tipki − in +). Zemljevid 0 % = skrit.": "You can also change it during the run (Display −/+ buttons, − and + keys). Map 0 % = hidden.","Številke (hitrost, tempo, razdalja …)": "Numbers (speed, pace, distance …)","Zemljevid": "Map","Namigi, obvestila in program": "Hints, messages and program","Lestvica tekmecev": "Opponent leaderboard","Profil poti": "Route profile","Začni": "Start","Zgodovina vadb": "Workout history","Izvozi vse (JSON)": "Export all (JSON)","Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek": "Requires Chrome or Edge. Open the file directly or via",". Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.": ". On first connection, choose the treadmill in the Bluetooth device list.","❚❚ PAVZA": "❚❚ PAUSE","Hitrost −0,1": "Speed −0.1","Hitrost +0,1": "Speed +0.1","Celozaslonski": "Fullscreen","Prikaz −": "Display −","Prikaz +": "Display +","Končaj": "Finish","Zapreti aplikacijo?": "Close the app?","Shranjene nastavitve in zgodovina ostanejo.": "Saved settings and history are kept.","Ostani": "Stay","Zapri aplikacijo": "Close app","Potrdi": "OK","Prekliči": "Cancel","Povzetek vadbe": "Workout summary","Prenesi TCX (Strava, Garmin)": "Download TCX (Strava, Garmin)","Zapri": "Close","Aplikacija za Android": "Android app","Naloži novo različico strani (HTML)": "Load a new page version (HTML)","Vrni vgrajeno različico": "Restore built-in version","Novo različico domyos-trail.html izbereš z USB ključka ali iz mape na TV. Nastavitve, poti in zgodovina ostanejo.": "Choose a new domyos-trail.html from a USB stick or a folder on the TV. Settings, routes and history are kept.","Pomoč": "Help","10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje": "10:00 8 Warm-up; 6x(2:00 12 Fast; 1:00 8 Easy); 5:00 7 Cool-down","npr. 30:00": "e.g. 30:00","Ime (npr. Ana)": "Name (e.g. Anna)","tempo m:ss /km ali km/h": "pace m:ss /km or km/h","Število naključnih tekmecev": "Number of random opponents","samodejno (OpenStreetMap)": "automatic (OpenStreetMap)","tipka OK / Enter": "OK / Enter key","tipka ,": ", key","tipka .": ". key","tipka F": "F key","tipka −": "− key","tipka +": "+ key"};
+const STATIC_EN = {"Video in GPX pot, sinhronizirana s hitrostjo tekaške steze (Domyos T540C ali steza s standardom FTMS). Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.": "Route video and GPX track, synced to the speed of your treadmill (Domyos T540C or any FTMS treadmill). Start the belt with the Start key on the console; the app reads the speed and sets the incline.","Svetli način": "Light mode","izklopljeno = temni": "off = dark","TV način": "TV mode","večji prikaz, daljinec": "larger display, remote control","Jezik": "Language","Pot in video": "Route and video","obvezno": "required","GPX pot": "GPX route","izberi datoteko (mp4)": "choose a file (mp4)","izberi datoteko .gpx": "choose a .gpx file","ni videa": "no video","Začetni zamik videa (s)": "Video start offset (s)","Čas v videu, kjer se začne pot (preskoči uvodne napise). Med tekom ga popraviš s tipkama [ in ] za ±1 s.": "Time in the video where the route starts (skips intro titles). During the run, adjust it with the [ and ] keys by ±1 s.","Uporabi čase iz GPX": "Use GPX timestamps","video sledi ritmu, s katerim je bila pot posneta, namesto enakomerne hitrosti": "the video follows the pace at which the route was recorded instead of a constant speed","Shranjene poti": "Saved routes","Steza in naprave": "Treadmill and devices","Simulirana steza": "Simulated treadmill","brez naprave; hitrost s tipkama ↑ ↓": "no device; change speed with ↑ ↓","Poišči in poveži stezo": "Find and connect treadmill","Izberi drugo napravo": "Choose another device","Prikaži vse Bluetooth naprave": "Show all Bluetooth devices","če se steza ne pokaže na seznamu": "if the treadmill does not appear in the list","Največji naklon za stezo": "Maximum treadmill incline","Poveži merilnik utripa": "Connect heart rate monitor","neobvezno · pas ali zapestnica z oddajo utripa prek Bluetooth": "optional · chest strap or band that broadcasts heart rate over Bluetooth","Nastavitve steze": "Treadmill settings","Tvoja teža (kg)": "Your weight (kg)","za oceno moči": "for the power estimate","Ravna pot = naklon (%)": "Flat route = incline (%)","Običajno 1 %: nadomesti zračni upor, ki ga na stezi ni. Klanci s poti se prištejejo temu naklonu.": "Usually 1 %: it replaces the air resistance missing on a treadmill. Route gradients are added to this incline.","Upočasnitev ob ustavljanju (km/h na s)": "Slow-down rate when stopping (km/h per s)","Gumb »Pavza« (ali OK na daljincu) ustavlja postopoma s to hitrostjo; drugi pritisk ustavi takoj. Nadaljuješ s tipko Start na konzoli. Tipka Stop na konzoli vedno deluje takoj.": "The Pause button (or OK on the remote) slows down at this rate; a second press stops immediately. Resume with the Start key on the console. The console Stop key always works immediately.","Program in cilj": "Program and goal","neobvezno": "optional","Zapis programa": "Program syntax","Vsaka vrstica: trajanje (2:00, 5min, 90s, 400m, 1km), hitrost (12 ali tempo 5:00/km) in ime. Ponovitve: 6x(…; …). Hitrosti prilagodi sebi!": "Each line: duration (2:00, 5min, 90s, 400m, 1km), speed (12 or pace 5:00/km) and a name. Repeats: 6x(…; …). Adjust the speeds to yourself!","Program sam nastavlja hitrost steze": "The program sets the treadmill speed","previdno in počasi; če hitrost spremeniš na konzoli, program do naslednjega odseka miruje": "gently and gradually; if you change the speed on the console, the program pauses until the next segment","Največja hitrost programa (km/h)": "Maximum program speed (km/h)","Glasovna navodila programa in cilja": "Voice guidance for program and goal","odsek, odštevanje, cilj dosežen": "segment, countdown, goal reached","Cilj": "Goal","brez cilja": "no goal","razdalja (km)": "distance (km)","čas (min)": "time (min)","ciljni čas": "target time","Pri cilju z razdaljo lahko vpišeš še ciljni čas: med tekom vidiš, koliko si pred ali za načrtom. Steza se ob cilju ne ustavi sama.": "With a distance goal you can also enter a target time: during the run you see how far ahead of or behind plan you are. The treadmill does not stop by itself at the goal.","Virtualni tekmeci": "Virtual opponents","neobvezno · največ 6": "optional · max 6","Tekač z enakomernim tempom": "Runner at a steady pace","Dodaj tekača": "Add runner","Naključni tekmeci": "Random opponents","1 tekač": "1 runner","2 tekača": "2 runners","3 tekači": "3 runners","4 tekači": "4 runners","5 tekačev": "5 runners","tempo od": "pace from","do": "to","Dodaj naključne": "Add random","Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.": "Each gets a random name and a pace within the chosen range; during the run it varies slightly (speeds up, eases off) like a real runner.","Duh prejšnje vadbe": "Ghost of a previous workout","Dodaj duha": "Add ghost","Moj najboljši čas na poti": "My best time on this route","Na startu": "On the start line","Odstrani vse": "Remove all","Tekmeci na vzponih upočasnijo": "Opponents slow down on climbs","nastavljeni tempo velja za ravnino": "the set pace applies to flat ground","Duhci tekmecev na videu": "Opponent ghosts on the video","svetle sive figure pred tabo, ko je tekmec v bližini": "light grey figures ahead of you when an opponent is close","Med tekom": "During the run","namigi · glas": "hints · voice","Obvestila na zaslonu": "On-screen hints","hrib ali spust čez 50 m, zavoji, tekmec 20 m pred/za mano, prehitevanje": "climb or descent in 50 m, turns, opponent 20 m ahead/behind, overtaking","Glasovni klic po vsakem kilometru": "Voice call after every kilometer","čas, utrip, mesto; deluje tudi brez drugih namigov": "time, heart rate, position; works even without other hints","Glasovna obvestila": "Voice announcements","govor brskalnika; slovenski glas je odvisen od sistema": "browser speech; the available voice depends on the system","Vir ploščic zemljevida": "Map tile source","Prazno = OpenStreetMap. Ta ploščice dovoli samo, ko je aplikacija odprta prek strežnika (http:// ali https://), ker zahteva glavo Referer, ki je brskalnik pri datoteki (file://) ne pošlje. Lasten vir: naslov z {z}, {x} in {y}, npr. od MapTiler ali Thunderforest z brezplačnim ključem, recimo https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=TVOJ_KLJUČ": "Empty = OpenStreetMap. It only serves tiles when the app is opened via a server (http:// or https://), because it requires a Referer header that the browser does not send for a file (file://). Custom source: an address with {z}, {x} and {y}, e.g. from MapTiler or Thunderforest with a free key, such as https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=YOUR_KEY","Ob koncu poti se steza samodejno postopoma ustavi in vadba se konča.": "At the end of the route the treadmill slows down and stops automatically and the workout ends.","Velikost prikaza": "Display size","med tekom": "during the run","Spreminjaš lahko tudi med tekom (gumba »Prikaz −/+«, tipki − in +). Zemljevid 0 % = skrit.": "You can also change it during the run (Display −/+ buttons, − and + keys). Map 0 % = hidden.","Številke (hitrost, tempo, razdalja …)": "Numbers (speed, pace, distance …)","Zemljevid": "Map","Namigi, obvestila in program": "Hints, messages and program","Lestvica tekmecev": "Opponent leaderboard","Profil poti": "Route profile","Začni": "Start","Zgodovina vadb": "Workout history","Izvozi vse (JSON)": "Export all (JSON)","Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek": "Requires Chrome or Edge. Open the file directly or via",". Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.": ". On first connection, choose the treadmill in the Bluetooth device list.","❚❚ PAVZA": "❚❚ PAUSE","Hitrost −0,1": "Speed −0.1","Hitrost +0,1": "Speed +0.1","Celozaslonski": "Fullscreen","Prikaz −": "Display −","Prikaz +": "Display +","Končaj": "Finish","Zapreti aplikacijo?": "Close the app?","Shranjene nastavitve in zgodovina ostanejo.": "Saved settings and history are kept.","Ostani": "Stay","Zapri aplikacijo": "Close app","Potrdi": "OK","Prekliči": "Cancel","Povzetek vadbe": "Workout summary","Prenesi TCX (Strava, Garmin)": "Download TCX (Strava, Garmin)","Zapri": "Close","Aplikacija za Android": "Android app", "Nadaljuj zadnjo pot": "Continue last route", "Naloži": "Load","Naloži novo različico strani (HTML)": "Load a new page version (HTML)","Vrni vgrajeno različico": "Restore built-in version","Novo različico domyos-trail.html izbereš z USB ključka ali iz mape na TV. Nastavitve, poti in zgodovina ostanejo.": "Choose a new domyos-trail.html from a USB stick or a folder on the TV. Settings, routes and history are kept.","Pomoč": "Help","10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje": "10:00 8 Warm-up; 6x(2:00 12 Fast; 1:00 8 Easy); 5:00 7 Cool-down","npr. 30:00": "e.g. 30:00","Ime (npr. Ana)": "Name (e.g. Anna)","tempo m:ss /km ali km/h": "pace m:ss /km or km/h","Število naključnih tekmecev": "Number of random opponents","samodejno (OpenStreetMap)": "automatic (OpenStreetMap)","tipka OK / Enter": "OK / Enter key","tipka ,": ", key","tipka .": ". key","tipka F": "F key","tipka −": "− key","tipka +": "+ key"};
 /** Prevod statičnih besedil strani (izvirnik je slovenski); teče enkrat ob zagonu, če je izbrana angleščina. */
 function applyStaticLang() {
   if (!EN) return;
@@ -1586,7 +1772,16 @@ function fieldErr(els, text) {
 }
 
 // ============================================================ izbira datotek (z ročaji, da si jih zapomnimo)
+/** Video iz aplikacije Android: samo naslov datoteke (uri) in dovoljenje; predvaja se neposredno z ključa/mape. */
+function nativeVideo(info) { return { name: info.name || 'video', size: info.size || 0, uri: info.uri, nativeUrl: AndroidMedia.url(info.uri) }; }
+const mediaUrl = (f) => (f && f.nativeUrl) || URL.createObjectURL(f);
+const freeUrl = (u) => { if (u && u.startsWith('blob:')) { try { URL.revokeObjectURL(u); } catch (_) {} } };
 async function pickFile(kind) {
+  if (kind === 'video' && window.AndroidMedia) {
+    const r = await AndroidMedia.pick('video', LANG);
+    if (!r) throw new Error('cancel');
+    return { handle: null, file: nativeVideo(r) };
+  }
   if (window.showOpenFilePicker) {
     const types = kind === 'video'
       ? [{ description: 'Video', accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv'] } }]
@@ -1605,11 +1800,11 @@ const cancelled = (e) => e && (e.name === 'AbortError' || e.message === 'cancel'
 
 function setVideo(file, handle) {
   state.video = { file, handle }; $('videoName').textContent = file.name; $('videoBtn').classList.add('ok');
-  refresh(); if (state.route) saveRouteEntry(); updateThumb();
+  refresh(); if (state.route) saveRouteEntry(); updateThumb(); renderResume(state.resumeRec);
 }
 /** Sličica iz videa (prva sličica po zamiku) in trajanje; shranimo jo k poti kot majhen JPEG. */
 async function videoThumb(file, offset) {
-  const url = URL.createObjectURL(file), v = document.createElement('video');
+  const url = mediaUrl(file), v = document.createElement('video');
   v.muted = true; v.preload = 'auto'; v.src = url;
   try {
     await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('video')); setTimeout(() => rej(new Error('timeout')), 10000); });
@@ -1621,7 +1816,7 @@ async function videoThumb(file, offset) {
     g.fillStyle = '#000'; g.fillRect(0, 0, 320, 180);
     if (v.videoWidth) g.drawImage(v, (320 - v.videoWidth * k) / 2, (180 - v.videoHeight * k) / 2, v.videoWidth * k, v.videoHeight * k);
     return { url: v.videoWidth ? c.toDataURL('image/jpeg', 0.72) : null, duration: v.duration };
-  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  } finally { v.removeAttribute('src'); v.load(); freeUrl(url); }
 }
 let thumbJob = 0;
 async function updateThumb() {
@@ -1747,6 +1942,7 @@ async function saveRouteEntry() {
     else { try { const old = (await DB.getAll('routes')).find((x) => x.key === rec.key); if (old && old.thumb) rec.thumb = old.thumb; } catch (_) {} }
     if (state.video.handle && state.gpx.handle) { rec.videoHandle = state.video.handle; rec.gpxHandle = state.gpx.handle; }
     else rec.gpxText = await state.gpx.file.text();         // brez ročajev (Android/TV): shranimo samo besedilo majhnega GPX; video ostane na ključu
+    if (state.video.file.uri) { rec.videoUri = state.video.file.uri; rec.videoSize = state.video.file.size || 0; }   // aplikacija Android: naslov videa
     await DB.put('routes', rec);
     await renderSaved();
     storeStatus(tr('shranjeno: ', 'saved: ') + rec.title);
@@ -1756,6 +1952,7 @@ async function renderSaved() {
   let rs = [];
   try { rs = (await DB.getAll('routes')).sort((a, b) => b.lastUsed - a.lastUsed); } catch (e) { storeStatus(tr('BRANJE NI USPELO: ', 'READING FAILED: ') + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
   state.savedCount = rs.length;
+  renderResume(rs[0]);
   $('savedBox').hidden = !rs.length;
   const spark = (pr) => {
     if (!pr || pr.length < 2) return '';
@@ -1768,6 +1965,25 @@ async function renderSaved() {
      <div class="sinfo"><b>${esc(r.title)}</b><span class="muted">${fx(r.lengthM / 1000, 2)} km${r.ascentM ? ' · ↑' + Math.round(r.ascentM) + ' m' : ''} · ${esc(r.videoName)}</span>${spark(r.prof)}</div>
      <div class="sbtn"><button data-act="load" data-key="${esc(r.key)}">${tr('Naloži', 'Load')}</button><button data-act="del" data-key="${esc(r.key)}" class="ibtn" title="${tr('Odstrani', 'Remove')}">${ic('x')}</button></div></div>`).join('');
 }
+/** Kartica na vrhu: zadnja pot z enim pritiskom (skrita, ko je ta pot že naložena). */
+function renderResume(r) {
+  state.resumeRec = r || null;
+  const box = $('resumeBox');
+  const loaded = r && state.gpx.file && state.video.file && r.key === `${state.video.file.name}|${state.gpx.file.name}`;
+  if (!r || loaded) { box.hidden = true; return; }
+  box.hidden = false;
+  $('resumeThumb').innerHTML = r.thumb && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.thumb) ? `<img src="${r.thumb}" alt="">` : ic('video');
+  $('resumeTitle').textContent = r.title;
+  $('resumeMeta').textContent = `${fx(r.lengthM / 1000, 2)} km${r.ascentM ? ' · ↑' + Math.round(r.ascentM) + ' m' : ''} · ${fmtDate(r.lastUsed)}`;
+}
+$('resumeBtn').onclick = async () => {
+  const r = state.resumeRec; if (!r) return;
+  try {
+    if (!(await loadSavedRoute(r, true))) throw new Error(tr('shranjena pot je nepopolna', 'the saved route is incomplete'));
+    renderResume(r);
+    setTimeout(() => { const b = $('startBtn'); if (!b.disabled) b.focus({ focusVisible: true }); else $('need').scrollIntoView({ block: 'center' }); }, 150);
+  } catch (err) { if (!cancelled(err)) msg(tr('Poti ni mogoče naložiti (datoteka premaknjena ali izbrisana?): ', 'Cannot load the route (file moved or deleted?): ') + err.message, true); }
+};
 async function ensurePerm(h) {
   if (!h.queryPermission) return true;
   if ((await h.queryPermission({ mode: 'read' })) === 'granted') return true;
@@ -1785,6 +2001,11 @@ async function loadSavedRoute(r, interactive) {
   } else if (r.gpxText || r.gpxBlob) {                      // video ni shranjen: naložimo pot, video izbereš s ključa
     await setGpx(new File([r.gpxText !== undefined ? r.gpxText : r.gpxBlob], r.gpxName, { type: 'application/gpx+xml' }), null);
     $('offset').value = r.offset || 0; $('useTime').checked = r.useTime !== false; saveSettings();
+    if (r.videoUri && window.AndroidMedia && AndroidMedia.ok(r.videoUri)) {     // aplikacija Android: video je še na istem mestu
+      setVideo(nativeVideo({ uri: r.videoUri, name: r.videoName, size: r.videoSize }), null);
+      msg(tr('Naloženo: ', 'Loaded: ') + r.title);
+      return true;
+    }
     msg(tr('Pot naložena. Izberi še video: ', 'Route loaded. Now choose the video: ') + r.videoName);
     if (interactive) {
       try { const v = await pickFile('video'); setVideo(v.file, v.handle);
@@ -1970,8 +2191,8 @@ async function chooseTreadmill(forceChooser) {
     if (!navigator.bluetooth) throw new Error(tr('Ta brskalnik ne podpira Web Bluetooth (uporabi Chrome ali Edge).', 'This browser does not support Web Bluetooth (use Chrome or Edge).'));
     if (!forceChooser) { const d = await rememberedDevice(); if (d) { showDevice(d); return; } }
     const opts = $('showAll').checked
-      ? { acceptAllDevices: true, optionalServices: [UART_SERVICE] }
-      : { filters: [{ namePrefix: 'Domyos' }], optionalServices: [UART_SERVICE] };
+      ? { acceptAllDevices: true, optionalServices: [UART_SERVICE, FTMS_SERVICE] }
+      : { filters: [{ namePrefix: 'Domyos' }, { services: [FTMS_SERVICE] }], optionalServices: [UART_SERVICE, FTMS_SERVICE] };
     const dev = await navigator.bluetooth.requestDevice(opts);
     try { localStorage.setItem(DEV_KEY, dev.id); } catch (_) {}
     showDevice(dev);
@@ -2103,23 +2324,26 @@ async function startRide() {
   const onStatus = (s) => { status = s; statusAt = performance.now(); };
   const onMessage = (m) => { $('statusMsg').textContent = m; };
 
-  if (state.videoUrl) { try { URL.revokeObjectURL(state.videoUrl); } catch (_) {} }
-  state.videoUrl = URL.createObjectURL(state.video.file); state.playErr = null;
+  freeUrl(state.videoUrl);
+  state.videoUrl = mediaUrl(state.video.file); state.playErr = null;
   video.src = state.videoUrl;
   await new Promise((res, rej) => {
     video.onloadedmetadata = res;
     video.onerror = () => rej(new Error(tr('video ni mogoče predvajati (poskusi mp4/H.264)', 'the video cannot be played (try mp4/H.264)')));
   });
 
-  const link = sim ? new SimLink({ onStatus, onMessage })
-                   : new DomyosLink(state.device, { maxIncline: +$('maxIncline').value, onStatus, onMessage, getHr: extHr });
+  let link = sim ? new SimLink({ onStatus, onMessage }) : null;
   state.link = link;
   if (!sim) {                                                         // po prejšnji vožnji naj se povezava najprej povsem zapre
     const seq = state.startSeq || 0, w = 2000 - (Date.now() - (state.linkEnd || 0)); if (w > 0) await sleep(w);
     msg(tr('Povezujem stezo …', 'Connecting to the treadmill …'));
     let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error(tr('steza se ne odziva (vklopljena? povezana z drugo aplikacijo?)', 'the treadmill does not respond (switched on? connected to another app?)'))), 20000); });
-    try { await Promise.race([link.connect(), timeout]); }
-    catch (e) { if (seq !== (state.startSeq || 0)) { e.aborted = true; e.link = link; } throw e; }        // napaka po izbiri simulacije ne sme ustaviti simulacije
+    const pending = connectTreadmill(state.device, { maxIncline: +$('maxIncline').value, onStatus, onMessage, getHr: extHr });
+    try { link = await Promise.race([pending, timeout]); if (seq === (state.startSeq || 0)) state.link = link; }
+    catch (e) {
+      pending.then((l) => { if (state.link !== l) l.dispose(); }).catch(() => {});                         // pozna povezava, ki je nihče več ne rabi
+      if (seq !== (state.startSeq || 0)) { e.aborted = true; e.link = { dispose: async () => {} }; } throw e;    // napaka po izbiri simulacije ne sme ustaviti simulacije
+    }
     finally { clearTimeout(to); }
     if (seq !== (state.startSeq || 0)) { const e = new Error(tr('prekinjeno', 'aborted')); e.aborted = true; e.link = link; throw e; }   // medtem je bila izbrana simulacija
     msg('');
@@ -2161,6 +2385,7 @@ async function startRide() {
 
   let last = performance.now(), lastSample = 0, elapsed = 0, lastRate = 1, myFinishT = null;
   const ctl = state.ctl = { sync, route, setOverride: () => { override = true; } };
+  wakeControls();
   ctl.timer = setInterval(() => {
     const now = performance.now(), dt = (now - last) / 1000; last = now;
     const v = status ? status.speedKmh : 0; state.lastV = v;
@@ -2173,7 +2398,7 @@ async function startRide() {
     const pev = pauseDet.update(v, dt);
     if (pev === 'pause') say(tr('Premor', 'Paused')); else if (pev === 'resume') say(tr('Nadaljujemo', 'Resuming'));
     {
-      const pb = $('pauseBox'), show = !pauseDet.started || pauseDet.paused;
+      const pb = $('pauseBox'), show = (!pauseDet.started || pauseDet.paused) && myFinishT === null;
       pb.hidden = !show;
       if (show) pb.innerHTML = pauseDet.started ? tr('❚❚ PREMOR<small>Čas, razdalja in tekmeci čakajo. Nadaljuj s tipko Start na konzoli.</small>', '❚❚ PAUSED<small>Time, distance and opponents are waiting. Resume with the Start key on the console.</small>') : tr('Zaženi trak<small>tipka Start na konzoli</small>', 'Start the belt<small>Start key on the console</small>');
     }
@@ -2222,9 +2447,10 @@ async function startRide() {
         text += tr(` · ${pl.place}. mesto od ${pl.total}`, ` · place ${pl.place} of ${pl.total}`);
       }
       onMessage(text);
+      showFinish(raceT, state.race);
       if (!state.stopping && v > 1.05) {                       // cilj: postopna ustavitev in konec vadbe
         state.stopping = true; state.endAfterStop = true;
-        $('toast').textContent = text + tr(' · steza se postopoma ustavlja', ' · the treadmill is slowing down'); $('toast').className = 'hint up'; state.toastUntil = now + 10000;
+        $('toast').textContent = tr('Steza se postopoma ustavlja …', 'The treadmill is slowing down …'); $('toast').className = 'hint up'; state.toastUntil = now + 10000;
       } else if (v <= 1.05) setTimeout(() => { if (state.ctl) $('exitBtn').click(); }, 1500);
     }
 
@@ -2316,8 +2542,36 @@ async function startRide() {
   }, 250);
 }
 
+/** Zaslon ob prihodu v cilj: čas, mesto, primerjava z dosedanjim najboljšim časom na tej poti. */
+function showFinish(timeS, race) {
+  const prev = (state.workouts || []).filter((w) => w.routeId === state.routeId && w.finished).map((w) => w.durationS);
+  const best = prev.length ? Math.min(...prev) : null;
+  let rec = '';
+  if (best === null) rec = tr('Prvi zaključen tek na tej poti', 'First finished run on this route');
+  else if (timeS < best) rec = tr(`Nov osebni rekord na tej poti! (−${fmtDur(best - timeS)})`, `New personal best on this route! (−${fmtDur(best - timeS)})`);
+  else rec = tr(`Najboljši čas na tej poti: ${fmtDur(best)} (+${fmtDur(timeS - best)})`, `Best on this route: ${fmtDur(best)} (+${fmtDur(timeS - best)})`);
+  const pb = best !== null && timeS < best;
+  $('finishBox').innerHTML = `<div class="fb-card${pb ? ' pb' : ''}"><div class="fb-flag">${ic('flag')}</div>` +
+    `<div class="fb-t">${tr('Cilj!', 'Finish!')}</div><div class="fb-time">${fmtDur(timeS)}</div>` +
+    (race ? `<div class="fb-place">${tr(`${race.place}. mesto od ${race.total}`, `Place ${race.place} of ${race.total}`)}</div>` : '') +
+    `<div class="fb-rec">${esc(rec)}</div></div>`;
+  $('finishBox').hidden = false;
+  if ($('voiceProg').checked || $('voiceKm').checked) speak(tr('Cilj. Čas ', 'Finish. Time ') + spokenDuration(timeS) + (pb ? tr('. Nov osebni rekord.', '. New personal best.') : '.'));
+}
+/** Med tekom se gumbi po 5 s brez dejavnosti skrijejo; vsaka tipka ali premik miške jih pokaže. */
+function wakeControls() {
+  $('ride').classList.remove('idle');
+  clearTimeout(state.idleT);
+  state.idleT = setTimeout(() => {
+    const ae = document.activeElement;
+    if (state.ctl && !(ae && ae.closest && ae.closest('#buttons'))) $('ride').classList.add('idle');
+    else if (state.ctl) wakeControls();
+  }, 5000);
+}
+['keydown', 'pointermove', 'pointerdown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { if (state.ctl) wakeControls(); }, true));
 async function endRide(showSum = true) {
   const race = state.race;
+  clearTimeout(state.idleT); $('ride').classList.remove('idle'); $('finishBox').hidden = true;
   if (state.ctl) { clearInterval(state.ctl.timer); state.ctl = null; }
   if (state.link) { try { await state.link.stop(); } catch (_) {} await state.link.dispose(); state.link = null; state.linkEnd = Date.now(); }
   stopGhosts();
@@ -2913,6 +3167,7 @@ if (window.AndroidApp) {                                                        
 }
 loadSettings(); updateMapNote(); applyTv(); renderOpps(); renderHistory(); refresh();
 if ($('tvMode').checked) $('videoBtn').focus({ focusVisible: true });
+renderSaved().then(() => { if (isTv() && !$('resumeBox').hidden && !state.ctl) $('resumeBtn').focus({ focusVisible: true }); });
 (async () => {                                                                         // ali si brskalnik sploh lahko kaj zapomni v tem načinu odpiranja?
   let ok = true;
   try { localStorage.setItem('domyos-trail:t', '1'); localStorage.removeItem('domyos-trail:t'); await DB.getAll('routes'); } catch (_) { ok = false; }

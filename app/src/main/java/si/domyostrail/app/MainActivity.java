@@ -15,6 +15,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -31,6 +34,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +55,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_FILE = 11, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
+    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
 
     WebView web;
     BleBridge ble;
@@ -59,6 +64,7 @@ public class MainActivity extends Activity {
     boolean fileVideo;
     boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
     boolean en = true;                                                    // jezik sporočil aplikacije
+    String mediaCall;                                                     // izbira videa za stran (zapomni si ga)
 
     @Override
     protected void onCreate(Bundle state) {
@@ -90,7 +96,9 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-                return serve(req.getUrl());
+                Uri u = req.getUrl();
+                if (HOST.equals(u.getHost()) && "/__media".equals(u.getPath())) return serveMedia(req);
+                return serve(u);
             }
 
             @Override
@@ -149,6 +157,137 @@ public class MainActivity extends Activity {
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(), new ByteArrayInputStream(new byte[0]));
         }
+    }
+
+    // ------------------------------------------------------------------ video: neposredno z ključa ali mape (brez kopiranja), po delih (Range)
+    static class Limited extends FilterInputStream {
+        long left;
+        Limited(InputStream in, long n) { super(in); left = n; }
+        @Override public int read() throws IOException { if (left <= 0) return -1; int b = super.read(); if (b >= 0) left--; return b; }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (left <= 0) return -1;
+            int n = super.read(b, off, (int) Math.min(len, left));
+            if (n > 0) left -= n;
+            return n;
+        }
+    }
+
+    WebResourceResponse serveMedia(WebResourceRequest req) {
+        Map<String, String> h = new HashMap<>();
+        try {
+            Uri u = Uri.parse(req.getUrl().getQueryParameter("u"));
+            FileInputStream fis;
+            long size;
+            if ("file".equals(u.getScheme())) {
+                File f = new File(u.getPath());
+                size = f.length();
+                fis = new FileInputStream(f);
+            } else {
+                ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(u, "r");
+                if (pfd == null) throw new IOException("no file");
+                size = pfd.getStatSize();
+                fis = new ParcelFileDescriptor.AutoCloseInputStream(pfd);
+            }
+            String mime = mediaMime(u);
+            h.put("Accept-Ranges", "bytes");
+            h.put("Cache-Control", "no-store");
+            Map<String, String> rq = req.getRequestHeaders();
+            String range = rq == null ? null : (rq.containsKey("Range") ? rq.get("Range") : rq.get("range"));
+            if (range != null && range.startsWith("bytes=") && size > 0) {
+                String[] p = range.substring(6).split(",")[0].trim().split("-", -1);
+                long start, end = size - 1;
+                if (p[0].isEmpty()) { start = Math.max(0, size - Long.parseLong(p[1])); }
+                else { start = Long.parseLong(p[0]); if (p.length > 1 && !p[1].isEmpty()) end = Math.min(end, Long.parseLong(p[1])); }
+                if (start >= size || start > end) {
+                    fis.close();
+                    h.put("Content-Range", "bytes */" + size);
+                    return new WebResourceResponse(mime, null, 416, "Range Not Satisfiable", h, new ByteArrayInputStream(new byte[0]));
+                }
+                fis.getChannel().position(start);
+                long len = end - start + 1;
+                h.put("Content-Range", "bytes " + start + "-" + end + "/" + size);
+                h.put("Content-Length", String.valueOf(len));
+                return new WebResourceResponse(mime, null, 206, "Partial Content", h, new Limited(fis, len));
+            }
+            if (size > 0) h.put("Content-Length", String.valueOf(size));
+            return new WebResourceResponse(mime, null, 200, "OK", h, fis);
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    String mediaMime(Uri u) {
+        String t = null;
+        try { if (!"file".equals(u.getScheme())) t = getContentResolver().getType(u); } catch (Exception ignored) { }
+        if (t != null && t.startsWith("video/")) return t;
+        String n = String.valueOf(u.getLastPathSegment()).toLowerCase(Locale.ROOT);
+        if (n.endsWith(".webm")) return "video/webm";
+        if (n.endsWith(".mkv")) return "video/x-matroska";
+        if (n.endsWith(".mov")) return "video/quicktime";
+        return "video/mp4";
+    }
+
+    void pickMedia(String callId) {
+        if (mediaCall != null) resolveMedia(null, null, 0, false);
+        if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
+        mediaCall = callId;
+        pickingHtml = false;
+        fileVideo = true;
+        Intent o = new Intent(Intent.ACTION_OPEN_DOCUMENT);                 // trajno dovoljenje: video se naloži tudi po ponovnem zagonu
+        o.addCategory(Intent.CATEGORY_OPENABLE);
+        o.setType("video/*");
+        if (o.resolveActivity(getPackageManager()) != null) {
+            try { startActivityForResult(o, REQ_MEDIA); return; } catch (ActivityNotFoundException ignored) { }
+        }
+        Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+        g.addCategory(Intent.CATEGORY_OPENABLE);
+        g.setType("video/*");
+        if (g.resolveActivity(getPackageManager()) != null) {
+            try { startActivityForResult(Intent.createChooser(g, t("Izberi video", "Choose video")), REQ_MEDIA); return; } catch (ActivityNotFoundException ignored) { }
+        }
+        browseFiles();                                                       // vgrajen izbirnik: pot do datoteke ostane veljavna
+    }
+
+    void mediaChosen(Uri u) {
+        if (u == null) { resolveMedia(null, null, 0, false); return; }
+        boolean persist = false;
+        try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); persist = true; } catch (Exception ignored) { }
+        String name = null;
+        long size = 0;
+        try (Cursor c = getContentResolver().query(u, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME), si = c.getColumnIndex(OpenableColumns.SIZE);
+                if (ni >= 0) name = c.getString(ni);
+                if (si >= 0 && !c.isNull(si)) size = c.getLong(si);
+            }
+        } catch (Exception ignored) { }
+        if (name == null) name = u.getLastPathSegment();
+        resolveMedia(u.toString(), name, size, persist);
+    }
+
+    void resolveMedia(String uri, String name, long size, boolean persist) {
+        String id = mediaCall;
+        mediaCall = null;
+        if (id == null) return;
+        String data = "null";
+        if (uri != null) {
+            JSONObject o = new JSONObject();
+            try { o.put("uri", uri); o.put("name", name == null ? "video" : name); o.put("size", size); o.put("persist", persist); } catch (Exception ignored) { }
+            data = o.toString();
+        }
+        final String js = "window.__app&&window.__app._res(" + JSONObject.quote(id) + ",true," + data + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    boolean mediaOk(String us) {
+        try {
+            Uri u = Uri.parse(us);
+            if ("file".equals(u.getScheme())) { File f = new File(u.getPath()); return f.isFile() && f.canRead(); }
+            ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(u, "r");
+            if (pfd == null) return false;
+            pfd.close();
+            return true;
+        } catch (Exception e) { return false; }
     }
 
     // ------------------------------------------------------------------ naložena različica strani (HTML z USB ključka ali iz mape)
@@ -247,6 +386,7 @@ public class MainActivity extends Activity {
         fileCb = cb;
         fileVideo = false;
         pickingHtml = false;
+        if (mediaCall != null) resolveMedia(null, null, 0, false);
         String[] acc = p.getAcceptTypes();
         if (acc != null) for (String a : acc) if (a != null && a.contains("video")) fileVideo = true;
 
@@ -266,6 +406,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_MEDIA) { mediaChosen(res == RESULT_OK && data != null ? data.getData() : null); return; }
         if (req != REQ_FILE) return;
         if (pickingHtml) { loadHtmlFrom(res == RESULT_OK && data != null ? data.getData() : null); return; }
         if (fileCb == null) return;
@@ -324,12 +465,13 @@ public class MainActivity extends Activity {
         }
         final List<File> roots = rootList;
         new AlertDialog.Builder(this)
-                .setTitle(dir == null ? (pickingHtml ? t("Izberi domyos-trail.html", "Choose domyos-trail.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
+                .setTitle(dir == null ? (mediaCall != null ? t("Izberi video", "Choose video") : pickingHtml ? t("Izberi domyos-trail.html", "Choose domyos-trail.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     File f = items.get(which);
                     if (f == null) showDir(null, roots);
                     else if (f.isDirectory()) showDir(f, roots);
                     else if (pickingHtml) loadHtmlFrom(Uri.fromFile(f));
+                    else if (mediaCall != null) resolveMedia(Uri.fromFile(f).toString(), f.getName(), f.length(), true);
                     else if (fileCb != null) { fileCb.onReceiveValue(new Uri[]{Uri.fromFile(f)}); fileCb = null; }
                 })
                 .setNegativeButton(t("Prekliči", "Cancel"), (d, w) -> cancelFile())
@@ -346,6 +488,7 @@ public class MainActivity extends Activity {
 
     void cancelFile() {
         pickingHtml = false;
+        if (mediaCall != null) resolveMedia(null, null, 0, false);
         if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
     }
 
@@ -417,6 +560,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void resetHtml(String lang) { en = !"sl".equals(lang); runOnUiThread(MainActivity.this::resetHtml); }
+
+        @JavascriptInterface
+        public void pickMedia(String callId, String kind, String lang) { en = !"sl".equals(lang); runOnUiThread(() -> MainActivity.this.pickMedia(callId)); }
+
+        @JavascriptInterface
+        public boolean mediaOk(String uri) { return MainActivity.this.mediaOk(uri); }
 
         @JavascriptInterface
         public String htmlInfo() {

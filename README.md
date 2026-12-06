@@ -39,6 +39,11 @@ Aplikacija (APK) za Android TV, zgrajena iz `domyos-trail.html`. Gradi jo GitHub
 
 Druga možnost: na računalniku odpri **Releases → latest → domyos-trail.apk**, ga prenesi na USB ključek in namesti z upraviteljem datotek na TV.
 
+## Podprte steze
+
+- **Domyos** s starejšim protokolom (npr. T540C, T900C).
+- **Steze s standardom FTMS** (Bluetooth Fitness Machine Service), npr. novejše Domyos in mnoge druge znamke. Aplikacija protokol prepozna sama in si ga zapomni.
+
 ## 4. Prvi zagon
 
 - Ob iskanju steze dovoli **Naprave v bližini / Bluetooth**.
@@ -57,7 +62,8 @@ Druga možnost: na računalniku odpri **Releases → latest → domyos-trail.apk
 - Aplikacija ima svoje shranjevanje, ločeno od brskalnika. Zgodovina iz brskalnika na TV se ne prenese sama.
 - Zemljevid deluje s ploščicami OpenStreetMap (potrebna je internetna povezava).
 - Slovenski glas je odvisen od govornega mehanizma na TV; če slovenščine nima, govori v privzetem jeziku.
-- Pri shranjeni poti se GPX naloži sam, video pa izbereš znova (kot v brskalniku na Androidu).
+- Aplikacija si zapomni izbrani video (samo naslov datoteke, video se ne kopira). Shranjena pot se naloži v celoti, dokler video ostane na istem mestu in je USB ključek vtaknjen; sicer te vpraša, da ga izbereš znova.
+- Če ob izbiri videa namesto sistemskega izbirnika vidiš preprost seznam map, je to vgrajeni izbirnik aplikacije (na nekaterih TV sistemskega ni).
 - Podpisni ključ je v repozitoriju. Za osebno uporabo je to v redu; kdor bi imel tvoj repozitorij, bi lahko zgradil aplikacijo, ki se namesti čez tvojo.
 
 Licenca: GPL-3.0 (protokol steze je povzet po projektu qdomyos-zwift).
