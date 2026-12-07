@@ -473,14 +473,14 @@
     <div class="sub">Tekač z enakomernim tempom</div>
     <div class="row">
       <input id="oppName" placeholder="Ime (npr. Ana)" style="width:150px">
-      <input id="oppPace" placeholder="tempo m:ss /km ali km/h" style="width:170px">
+      <select id="oppPace" class="paceSel" data-def="5:30" aria-label="Tempo tekmeca (min/km)"></select><input id="oppPaceEd" hidden>
       <button id="oppAdd"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg> Dodaj tekača</button>
     </div>
     <div class="sub">Naključni tekmeci</div>
     <div class="row">
       <select id="rndCount" aria-label="Število naključnih tekmecev"><option value="1">1 tekač</option><option value="2">2 tekača</option><option value="3" selected>3 tekači</option><option value="4">4 tekači</option><option value="5">5 tekačev</option></select>
-      <label for="rndFrom">tempo od</label><input id="rndFrom" value="4:45" style="width:80px">
-      <label for="rndTo">do</label><input id="rndTo" value="6:30" style="width:80px">
+      <label for="rndFrom">tempo od</label><select id="rndFrom" class="paceSel" data-def="4:45"></select>
+      <label for="rndTo">do</label><select id="rndTo" class="paceSel" data-def="6:30"></select>
       <button id="rndAdd"><svg class="i" aria-hidden="true"><use href="#i-dice"/></svg> Dodaj naključne</button><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
       <small class="muted ht">Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.</small>
     </div>
@@ -1818,8 +1818,8 @@ function loadSettings() {
   if (s.followPct !== undefined) $('followPct').value = s.followPct;
   if (s.followMax !== undefined) $('followMax').value = s.followMax;
   if (s.noGpxKm !== undefined) $('noGpxKm').value = s.noGpxKm;
-  if (s.rndFrom !== undefined) $('rndFrom').value = s.rndFrom;
-  if (s.rndTo !== undefined) $('rndTo').value = s.rndTo;
+  if (s.rndFrom !== undefined) setPaceSel($('rndFrom'), s.rndFrom);
+  if (s.rndTo !== undefined) setPaceSel($('rndTo'), s.rndTo);
   if (s.offset !== undefined) $('offset').value = s.offset;
   if (s.progSel && PRESETS.some((x) => x.id === s.progSel)) $('progSel').value = s.progSel;
   if (s.progText !== undefined) $('progText').value = s.progText;
@@ -1896,13 +1896,13 @@ async function pickFile(kind) {
   if (window.showOpenFilePicker) {
     const types = kind === 'video'
       ? [{ description: 'Video', accept: { 'video/*': ['.mp4', '.m4v', '.mov', '.webm', '.mkv'] } }]
-      : [{ description: tr('GPX pot', 'GPX route'), accept: { 'application/gpx+xml': ['.gpx'], 'text/xml': ['.gpx'] } }];
+      : [{ description: tr('GPX pot', 'GPX route'), accept: { 'application/gpx+xml': ['.gpx'], 'text/xml': ['.gpx', '.tcx', '.kml'], 'application/vnd.google-earth.kml+xml': ['.kml'] } }];
     const [handle] = await window.showOpenFilePicker({ types, multiple: false });
     return { handle, file: await handle.getFile() };
   }
   return new Promise((res, rej) => {                       // rezerva: navaden izbirnik (ročaja ni, poti ni mogoče shraniti)
     const inp = document.createElement('input'); inp.type = 'file';
-    inp.accept = kind === 'video' ? 'video/*' : '.gpx,application/gpx+xml,text/xml';
+    inp.accept = kind === 'video' ? 'video/*' : '.gpx,.tcx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml,text/xml';
     inp.onchange = () => (inp.files[0] ? res({ handle: null, file: inp.files[0] }) : rej(new Error('cancel')));
     inp.click();
   });
@@ -2006,23 +2006,56 @@ $('lightMode').addEventListener('change', () => { if (state.route) renderRouteCa
 function parseGpx(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error(tr('neveljavna XML datoteka', 'invalid XML file'));
-  let els = Array.from(doc.getElementsByTagName('trkpt'));
-  if (!els.length) els = Array.from(doc.getElementsByTagName('rtept'));
-  const raw = els.map((el) => ({
-    lat: parseFloat(el.getAttribute('lat')), lon: parseFloat(el.getAttribute('lon')),
-    ele: parseFloat(el.getElementsByTagName('ele')[0]?.textContent ?? ''),
-    t: Date.parse(el.getElementsByTagName('time')[0]?.textContent ?? ''),
-  }));
-  const route = makeRoute(raw, (doc.querySelector('trk > name, metadata > name, rte > name') || {}).textContent?.trim() ?? '');
+  const txt = (el, tag) => el.getElementsByTagName(tag)[0]?.textContent ?? '';
+  const root = doc.documentElement.localName.toLowerCase();
+  let raw = [], name = '';
+  if (root === 'trainingcenterdatabase') {                      // TCX (Garmin, Strava)
+    raw = Array.from(doc.getElementsByTagName('Trackpoint')).filter((el) => el.getElementsByTagName('LatitudeDegrees').length).map((el) => ({
+      lat: parseFloat(txt(el, 'LatitudeDegrees')), lon: parseFloat(txt(el, 'LongitudeDegrees')), ele: parseFloat(txt(el, 'AltitudeMeters')), t: Date.parse(txt(el, 'Time')) }));
+    name = (doc.getElementsByTagName('Name')[0] || {}).textContent?.trim() ?? '';
+  } else if (root === 'kml') {                                  // KML (Google Earth): gx:Track ali LineString
+    const gx = Array.from(doc.getElementsByTagName('gx:coord'));
+    if (gx.length) {
+      const when = Array.from(doc.getElementsByTagName('when'));
+      raw = gx.map((el, i) => { const [lon, lat, ele] = el.textContent.trim().split(/\s+/).map(Number); return { lat, lon, ele, t: when.length === gx.length ? Date.parse(when[i].textContent) : NaN }; });
+    } else {
+      for (const c of doc.getElementsByTagName('coordinates')) {
+        const pts = c.textContent.trim().split(/\s+/).map((x) => x.split(',').map(Number)).filter((a) => a.length >= 2 && !isNaN(a[0]) && !isNaN(a[1]));
+        if (pts.length > raw.length) raw = pts.map(([lon, lat, ele]) => ({ lat, lon, ele, t: NaN }));   // najdaljša črta
+      }
+    }
+    name = (doc.getElementsByTagName('name')[0] || {}).textContent?.trim() ?? '';
+  } else {
+    if (root !== 'gpx') throw new Error(tr('to ni datoteka GPX', 'this is not a GPX file'));
+    let els = Array.from(doc.getElementsByTagName('trkpt'));
+    if (!els.length) els = Array.from(doc.getElementsByTagName('rtept'));
+    raw = els.map((el) => ({ lat: parseFloat(el.getAttribute('lat')), lon: parseFloat(el.getAttribute('lon')), ele: parseFloat(txt(el, 'ele')), t: Date.parse(txt(el, 'time')) }));
+    name = (doc.querySelector('trk > name, metadata > name, rte > name') || {}).textContent?.trim() ?? '';
+  }
+  if (raw.length < 2) throw new Error(tr('v datoteki ni točk poti', 'the file contains no track points'));
+  const route = makeRoute(raw, name);
   route.synthetic = /domyos-trail:nogpx/.test((doc.querySelector('metadata > desc') || {}).textContent || '');   // video brez GPX
   return route;
 }
 
+/** Pred nalaganjem preveri vrsto datoteke (prvih nekaj KB), da napačna izbira (video, FIT, slika) ne pobriše trenutne poti. */
+async function checkRouteFile(file) {
+  const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+  const asc = (a, b) => String.fromCharCode(...head.slice(a, b));
+  if (asc(8, 12) === '.FIT') throw new Error(tr('to je datoteka FIT; v Garmin Connect ali Stravi izvozi pot kot GPX', 'this is a FIT file; export the route as GPX from Garmin Connect or Strava'));
+  if (asc(4, 8) === 'ftyp' || asc(0, 4) === '\x1aE\xdf\xa3') throw new Error(tr('to je video; pot mora biti datoteka .gpx', 'this is a video; the route must be a .gpx file'));
+  if (asc(0, 2) === 'PK') throw new Error(tr('to je stisnjena datoteka (ZIP/KMZ); najprej jo razširi', 'this is a compressed file (ZIP/KMZ); extract it first'));
+  if (head.some((b) => b === 0)) throw new Error(tr('to ni besedilna datoteka GPX', 'this is not a GPX text file'));
+  const start = new TextDecoder().decode(head).toLowerCase();
+  if (!/<(gpx|trainingcenterdatabase|kml)[\s>]/.test(start)) throw new Error(tr('to ni datoteka GPX, TCX ali KML', 'this is not a GPX, TCX or KML file'));
+  if (file.size > 80e6) throw new Error(tr('datoteka je prevelika', 'the file is too large'));
+}
+
 async function setGpx(file, handle) {
-  state.route = null; state.gpx = { file: null, handle: null };
   try {
+    await checkRouteFile(file);
     const route = parseGpx(await file.text());
-    state.route = route; state.gpx = { file, handle };
+    state.route = route; if (/^(Datoteke ni|Cannot load)/.test($('msg').textContent)) msg(''); state.gpx = { file, handle };
     state.routeId = `${file.name}|${Math.round(route.length)}`;
     $('routeInfo').textContent = `${route.name || file.name} · ${fx(route.length / 1000, 2)} km` + (route.hasTime ? ` · ${tr('s časi', 'with times')} (${fmtDur(route.totalTime)})` : '');
     $('gpxBtn').classList.add('ok'); renderRouteCard();
@@ -2032,8 +2065,9 @@ async function setGpx(file, handle) {
     renderOpps(); refreshGhostSelect();
     if (state.video.file) saveRouteEntry();                           // pot si zapomnimo takoj, ne šele ob zagonu vožnje
   } catch (err) {
-    $('routeInfo').textContent = tr('GPX ni mogoče prebrati: ', 'Cannot read the GPX: ') + err.message + tr(' (potrebna je datoteka .gpx s točkami <trkpt> ali <rtept>)', ' (a .gpx file with <trkpt> or <rtept> points is required)');
-    $('gpxBtn').classList.remove('ok'); renderRouteCard();
+    const keep = state.route ? tr(' Ostaja prejšnja pot.', ' The previous route is kept.') : '';
+    msg(tr('Datoteke ni mogoče naložiti: ', 'Cannot load the file: ') + err.message + '.' + keep, true);
+    if (!state.route) { $('routeInfo').textContent = tr('izberi datoteko .gpx', 'choose a .gpx file'); $('gpxBtn').classList.remove('ok'); renderRouteCard(); }
   }
   refresh();
 }
@@ -2198,6 +2232,12 @@ async function autoLoadLast() {
 
 // ============================================================ virtualni tekmeci
 const nextColor = () => COLORS.find((c) => !state.opps.some((o) => o.color === c)) || COLORS[state.opps.length % COLORS.length];
+/** Izbirniki tempa (min/km) za tekmece: 3:00–10:00 po 15 s; z daljincem brez tipkovnice. */
+function setPaceSel(el, val) {
+  const p = parsePace(val); if (!p) return;
+  const snapped = Math.min(Math.max(Math.round(p / 15) * 15, 180), 600);
+  el.value = fmtPaceSec(snapped);
+}
 /** Tempo: "5:30" (m:ss na km) ali hitrost "11" / "11,5 km/h" → sekunde na km, sicer null. */
 function parsePace(str) {
   const t = String(str).trim().replace(',', '.');
@@ -2207,13 +2247,17 @@ function parsePace(str) {
   return null;
 }
 const PACE_MIN = 120, PACE_MAX = 1200;
+document.querySelectorAll('select.paceSel').forEach((el) => {
+  let h = ''; for (let t = 180; t <= 600; t += 15) h += `<option value="${fmtPaceSec(t)}">${fmtPaceSec(t)} /km</option>`;
+  el.innerHTML = h; el.value = el.dataset.def;
+});
 const paceKmh = (sec) => fx(3600 / sec, 1);
 function renderOpps() {
   setTimeout(refresh, 0);
   $('oppTag').textContent = state.opps.length ? tr(`${state.opps.length} na startu`, `${state.opps.length} on the start line`) : tr('neobvezno · največ 6', 'optional · max 6');
   $('oppTag').classList.toggle('req', state.opps.length > 0);
   $('oppList').innerHTML = state.opps.map((o, i) =>
-    `<div class="item"><span><span class="dot" style="background:${o.color}"></span><b>${esc(o.name)}</b> <span class="muted">${o.kind === 'pace' ? (o.wobble ? ic('dice') + ' ~' : '') + fmtPaceSec(o.paceSec) + ' /km · ' + paceKmh(o.paceSec) + ' km/h' : tr('duh iz zgodovine', 'ghost from history')}</span></span>
+    `<div class="item"><span><span class="dot" style="background:${o.color}"></span><b>${esc(o.name)}</b> <span class="muted">${o.kind === 'pace' ? (o.wobble ? ic('dice') + ' ~' : '') + fmtPaceSec(o.paceSec) + ' /km' : tr('duh iz zgodovine', 'ghost from history')}</span></span>
      <span>${o.kind === 'pace' ? `<button data-i="${i}" data-act="slower" title="${tr('počasneje (+5 s/km)', 'slower (+5 s/km)')}">−</button> <button data-i="${i}" data-act="faster" title="${tr('hitreje (−5 s/km)', 'faster (−5 s/km)')}">+</button> <button data-i="${i}" data-act="edit" title="${tr('nastavi tempo', 'set pace')}">✎</button> ` : ''}<button data-i="${i}" data-act="del" class="ibtn" title="${tr('Odstrani', 'Remove')}">${ic('x')}</button></span></div>`).join('') || `<div class="muted">${tr('Ni tekmecev.', 'No opponents.')}</div>`;
   saveSettings();
 }
@@ -2224,10 +2268,10 @@ $('oppList').onclick = (e) => {
   else if (b.dataset.act === 'slower') o.paceSec = Math.min(o.paceSec + 5, PACE_MAX);
   else if (b.dataset.act === 'faster') o.paceSec = Math.max(o.paceSec - 5, PACE_MIN);
   else if (b.dataset.act === 'edit') {
-    const prev = $('oppPace').value; $('oppPace').value = fmtPaceSec(o.paceSec);
-    openEditor($('oppPace'), { title: tr(`Tempo tekmeca ${o.name} (m:ss na km)`, `Pace for ${o.name} (m:ss per km)`), done: (ok) => {
-      if (ok) { const p = parsePace($('oppPace').value); if (p && p >= PACE_MIN && p <= PACE_MAX) o.paceSec = p; else msg(tr('Tempo ni veljaven (m:ss ali km/h).', 'Invalid pace (m:ss or km/h).'), true); }
-      $('oppPace').value = prev; renderOpps();
+    $('oppPaceEd').value = fmtPaceSec(o.paceSec);
+    openEditor($('oppPaceEd'), { title: tr(`Tempo tekmeca ${o.name} (m:ss na km)`, `Pace for ${o.name} (m:ss per km)`), done: (ok) => {
+      if (ok) { const p = parsePace($('oppPaceEd').value); if (p && p >= PACE_MIN && p <= PACE_MAX) o.paceSec = p; else msg(tr('Tempo ni veljaven (m:ss ali km/h).', 'Invalid pace (m:ss or km/h).'), true); }
+      renderOpps();
       setTimeout(() => { const nb = $('oppList').querySelector(`button[data-i="${i}"][data-act="edit"]`); if (nb) nb.focus({ focusVisible: true }); }, 60);
     } });
     return;
@@ -2237,7 +2281,7 @@ $('oppList').onclick = (e) => {
 };
 $('oppAdd').onclick = () => {
   const pace = parsePace($('oppPace').value);
-  if (pace === null || pace < PACE_MIN || pace > PACE_MAX) return fieldErr($('oppPace'), tr('Tempo vpiši kot m:ss na km (npr. 5:30) ali hitrost v km/h (npr. 11).', 'Enter pace as m:ss per km (e.g. 5:30) or speed in km/h (e.g. 11).'));
+  if (pace === null || pace < PACE_MIN || pace > PACE_MAX) return fieldErr($('oppPace'), tr('Izberi tempo.', 'Choose a pace.'));
   if (state.opps.length >= 6) return msg(tr('Največ 6 tekmecev.', 'Maximum 6 opponents.'), true);
   state.opps.push({ id: Math.random(), kind: 'pace', name: $('oppName').value.trim() || tr(`Tekač ${state.opps.length + 1}`, `Runner ${state.opps.length + 1}`), paceSec: pace, color: nextColor() });
   $('oppName').value = ''; renderOpps(); msg('');
@@ -2249,7 +2293,7 @@ const RND_NAMES = EN
      'Luka', 'Jan', 'Žiga', 'Matej', 'Rok', 'Nejc', 'Tilen', 'Blaž', 'Gregor', 'Miha', 'Anže', 'Klemen', 'Jure', 'Aljaž'];
 $('rndAdd').onclick = () => {
   const a = parsePace($('rndFrom').value), b = parsePace($('rndTo').value);
-  if (!a || !b || Math.min(a, b) < PACE_MIN || Math.max(a, b) > PACE_MAX) return fieldErr([$('rndFrom'), $('rndTo')], tr('Razpon tempa vpiši kot m:ss na km (npr. 4:45 do 6:30) ali km/h.', 'Enter the pace range as m:ss per km (e.g. 4:45 to 6:30) or km/h.'));
+  if (!a || !b || Math.min(a, b) < PACE_MIN || Math.max(a, b) > PACE_MAX) return fieldErr([$('rndFrom'), $('rndTo')], tr('Izberi razpon tempa.', 'Choose a pace range.'));
   const lo = Math.min(a, b), hi = Math.max(a, b), want = +$('rndCount').value || 1, free = 6 - state.opps.length;
   if (free <= 0) return msg(tr('Največ 6 tekmecev.', 'Maximum 6 opponents.'), true);
   const n = Math.min(want, free);
@@ -2493,7 +2537,7 @@ $('connectOther').onclick = () => chooseTreadmill(true);
 $('hrBtn').onclick = async () => {
   try {
     if (!navigator.bluetooth) throw new Error(tr('Ta brskalnik ne podpira Web Bluetooth.', 'This browser does not support Web Bluetooth.'));
-    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }, { namePrefix: 'HRM' }, { namePrefix: 'Polar' }, { namePrefix: 'TICKR' }, { namePrefix: 'Garmin' }], optionalServices: ['heart_rate'] });
     if (state.hr.link) state.hr.link.dispose();
     const link = new HrLink(dev, {
       onHr: (v) => { state.hr.value = v; state.hr.at = performance.now(); },
@@ -2501,7 +2545,11 @@ $('hrBtn').onclick = async () => {
     });
     state.hr.link = link;
     await link.connect();
-  } catch (err) { $('hrInfo').textContent = tr('Merilnik utripa: ', 'Heart rate monitor: ') + err.message; }
+  } catch (err) {
+    $('hrInfo').textContent = tr('Merilnik utripa: ', 'Heart rate monitor: ') + (err && err.name === 'NotFoundError' && /cancel/i.test(err.message)
+      ? tr('ni izbran. Pas nadeni (in navlaži elektrodi), da začne oddajati, nato ga izberi na seznamu. Če ga ni, pritisni »Pokaži vse«.', 'not selected. Put the strap on (wet the electrodes) so it starts broadcasting, then pick it in the list. If it is missing, press "Show all".')
+      : err.message);
+  }
 };
 
 $('startBtn').onclick = async () => {
@@ -3301,10 +3349,10 @@ function fieldTitle(el) {
 }
 function edRender() { $('feVal').textContent = ed.buf === '' ? '0' : ed.buf; }
 function openEditor(el, opts = {}) {
-  ed.done = opts.done || null; ed.el = el; ed.kind = el.type === 'number' ? 'number' : ['oppPace', 'goalTime', 'rndFrom', 'rndTo'].includes(el.id) ? 'time' : 'text';
+  ed.done = opts.done || null; ed.el = el; ed.kind = el.type === 'number' ? 'number' : ['oppPaceEd', 'goalTime'].includes(el.id) ? 'time' : 'text';
   $('feTitle').textContent = opts.title || fieldTitle(el);
   const keypad = ed.kind !== 'text';
-  $('feVal').hidden = !keypad; $('fePad').hidden = !keypad; $('feStep').hidden = !(ed.kind === 'number' || ['oppPace', 'rndFrom', 'rndTo'].includes(el.id)); $('feTa').hidden = keypad;
+  $('feVal').hidden = !keypad; $('fePad').hidden = !keypad; $('feStep').hidden = !(ed.kind === 'number' || el.id === 'oppPaceEd'); $('feTa').hidden = keypad;
   if (keypad) {
     ed.buf = el.value; ed.fresh = true;
     const step = +el.step || 1, dec = ed.kind === 'number' && step < 1;

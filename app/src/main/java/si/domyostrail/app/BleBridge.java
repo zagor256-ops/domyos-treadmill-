@@ -131,7 +131,7 @@ public class BleBridge {
                 () -> reject(callId, "NotAllowedError", "Dovoljenje za Bluetooth ni bilo odobreno")));
     }
 
-    static class Found { String id, name; Found(String id, String name) { this.id = id; this.name = name; } }
+    static class Found { String id, name; boolean ok; Found(String id, String name) { this.id = id; this.name = name; } }
 
     void showChooser(final String callId, String optsJson) {
         if (adapter == null) { reject(callId, "NotFoundError", "Ta naprava nima Bluetootha"); return; }
@@ -156,11 +156,22 @@ public class BleBridge {
                 services.add(sv);
             }
         } catch (Exception ignored) { }
-        final boolean all = acceptAll || prefixes.isEmpty();
+        final boolean[] all = { acceptAll || prefixes.isEmpty() };
+        final List<Found> seen = new ArrayList<>();                         // vse najdene (za »Pokaži vse«)
 
         final List<Found> found = new ArrayList<>();
         final ArrayAdapter<String> list = new ArrayAdapter<>(act, android.R.layout.select_dialog_item, new ArrayList<>());
         final boolean[] done = {false};
+        final AlertDialog[] dh = { null };
+        final AddFn add = (f) -> {
+            for (Found x : found) if (x.id.equals(f.id)) return;
+            found.add(f);
+            list.add((f.name != null && !f.name.isEmpty() ? f.name : "(brez imena)") + "   " + f.id);
+            if (found.size() == 1 && dh[0] != null) {                     // daljinec: fokus takoj na seznam
+                final android.widget.ListView lv = dh[0].getListView();
+                lv.post(() -> { lv.requestFocus(); lv.setSelection(0); });
+            }
+        };
 
         final ScanCallback cb = new ScanCallback() {
             @Override
@@ -172,13 +183,16 @@ public class BleBridge {
                 final List<String> uuids = new ArrayList<>();
                 if (rec != null && rec.getServiceUuids() != null)
                     for (ParcelUuid p : rec.getServiceUuids()) uuids.add(p.getUuid().toString().toLowerCase(Locale.ROOT));
-                if (!matches(all, prefixes, names, services, n, uuids)) return;
+                final boolean ok = prefixes.isEmpty() || matches(false, prefixes, names, services, n, uuids);
                 final String name = n;
                 ui.post(() -> {
                     if (done[0]) return;
-                    for (Found f : found) if (f.id.equals(d.getAddress())) return;
-                    found.add(new Found(d.getAddress(), name));
-                    list.add((name != null && !name.isEmpty() ? name : "(brez imena)") + "   " + d.getAddress());
+                    Found nf = null;
+                    for (Found f : seen) if (f.id.equals(d.getAddress())) nf = f;
+                    if (nf == null) { nf = new Found(d.getAddress(), name); seen.add(nf); }
+                    else if (nf.name == null && name != null) nf.name = name;
+                    nf.ok = nf.ok || ok;
+                    if (nf.ok || (all[0] && nf.name != null)) add.run(nf);
                 });
             }
 
@@ -192,9 +206,19 @@ public class BleBridge {
                 .setTitle("Iščem naprave …")
                 .setAdapter(list, null)
                 .setNegativeButton("Prekliči", null)
+                .setNeutralButton("Pokaži vse", null)
                 .create();
+        dh[0] = dlg;
         final Runnable stop = () -> { try { scanner.stopScan(cb); } catch (Exception ignored) { } };
-        dlg.setOnShowListener(x -> dlg.getListView().setOnItemClickListener((p, v, pos, id) -> {
+        dlg.setOnShowListener(x -> {
+            final android.widget.Button nb = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (all[0]) nb.setVisibility(android.view.View.GONE);
+            nb.setOnClickListener(v -> {                                    // ne zapre okna: doda še ostale naprave z imenom
+                all[0] = true; nb.setVisibility(android.view.View.GONE);
+                for (Found f : seen) if (f.name != null) add.run(f);
+                dlg.setTitle("Vse naprave v bližini");
+            });
+            dlg.getListView().setOnItemClickListener((p, v, pos, id) -> {
             if (pos >= found.size()) return;
             Found f = found.get(pos);
             done[0] = true; stop.run(); dlg.dismiss();
@@ -202,25 +226,28 @@ public class BleBridge {
             JSONObject o = new JSONObject();
             try { o.put("id", f.id); o.put("name", f.name == null ? "" : f.name); } catch (Exception ignored) { }
             resolve(callId, o);
-        }));
+            });
+        });
         dlg.setOnDismissListener(x -> {
             stop.run();
             if (!done[0]) { done[0] = true; reject(callId, "NotFoundError", "User cancelled the requestDevice() chooser."); }
         });
         dlg.show();
 
-        ScanSettings st = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+        ScanSettings st = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build();
         try { scanner.startScan(null, st, cb); }
         catch (Exception e) { list.add("Iskanje ni uspelo: " + e.getMessage()); }
 
         ui.postDelayed(() -> {                                             // nič najdenega: namig
             if (done[0] || !found.isEmpty()) return;
-            String t = "Ne najdem naprave. Je steza vklopljena in ni povezana z drugo aplikacijo?";
+            String t = "Ne najdem naprave. Je vklopljena in ni povezana z drugo aplikacijo? Poskusi »Pokaži vse«.";
             if (Build.VERSION.SDK_INT < 31 && !locationOn()) t = "Ne najdem naprave: na tej različici Androida mora biti vklopljena lokacija.";
             dlg.setTitle(t);
         }, 10000);
         ui.postDelayed(() -> { if (!done[0]) stop.run(); }, 60000);         // iskanje ne teče v nedogled
     }
+
+    interface AddFn { void run(Found f); }
 
     boolean locationOn() {
         try {
