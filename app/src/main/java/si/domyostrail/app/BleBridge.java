@@ -67,7 +67,7 @@ public class BleBridge {
     }
 
     class Conn {
-        final String id; BluetoothGatt gatt; String connectCall; boolean connected;
+        final String id; BluetoothGatt gatt; String connectCall; boolean connected; int tries; BluetoothDevice dev;
         final ArrayDeque<Op> q = new ArrayDeque<>(); Op cur;
         final Runnable opTimeout = () -> finishOp(this, false, "Steza ni odgovorila");
         Conn(String id) { this.id = id; }
@@ -314,14 +314,35 @@ public class BleBridge {
         BluetoothDevice d;
         try { d = adapter.getRemoteDevice(id); }
         catch (Exception e) { c.connectCall = null; reject(callId, "NotFoundError", "Neveljavna naprava"); return; }
-        c.gatt = Build.VERSION.SDK_INT >= 23 ? d.connectGatt(act, false, callback(c), BluetoothDevice.TRANSPORT_LE) : d.connectGatt(act, false, callback(c));
-        ui.postDelayed(() -> {                                              // naprava se ne odzove
+        c.dev = d;
+        open(c);
+        ui.postDelayed(() -> {                                              // naprava se ne odzove (z vsemi ponovitvami)
             if (c.connectCall != null && conns.get(id) == c) {
                 String cid = c.connectCall; c.connectCall = null;
                 closeConn(c, false);
-                reject(cid, "NetworkError", "Povezava s stezo ni uspela (ni odziva)");
+                reject(cid, "NetworkError", "Povezava z napravo ni uspela (ni odziva)");
             }
-        }, 15000);
+        }, 40000);
+    }
+
+    void open(Conn c) {
+        BluetoothDevice d = c.dev;
+        c.gatt = Build.VERSION.SDK_INT >= 23 ? d.connectGatt(act, false, callback(c), BluetoothDevice.TRANSPORT_LE) : d.connectGatt(act, false, callback(c));
+    }
+
+    /** Koda 133 (GATT_ERROR) ipd. je na Androidu pogosto prehodna: zapri, počakaj, poskusi znova; v tretje še s seznanitvijo (nekateri pasovi, npr. Garmin, jo zahtevajo). */
+    boolean retry(final Conn c, int status) {
+        if (c.connectCall == null || c.tries >= 3 || conns.get(c.id) != c) return false;
+        if (status != 133 && status != 8 && status != 62 && status != 147 && status != 257) return false;
+        c.tries++;
+        try { if (c.gatt != null) { c.gatt.disconnect(); c.gatt.close(); } } catch (Exception ignored) { }
+        c.gatt = null;
+        long wait = 700L * c.tries;
+        if (c.tries == 3) {
+            try { if (c.dev.getBondState() == BluetoothDevice.BOND_NONE && c.dev.createBond()) wait = 6000; } catch (Exception ignored) { }
+        }
+        ui.postDelayed(() -> { if (c.connectCall != null && conns.get(c.id) == c && c.gatt == null) open(c); }, wait);
+        return true;
     }
 
     BluetoothGattCallback callback(final Conn c) {
@@ -337,10 +358,11 @@ public class BleBridge {
                             reject(cid, "NetworkError", "Iskanje storitev ni uspelo");
                         }
                     } else if (state == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
+                        if (!c.connected && retry(c, status)) return;
                         String cid = c.connectCall; c.connectCall = null;
                         boolean was = c.connected;
                         closeConn(c, false);
-                        if (cid != null) reject(cid, "NetworkError", "Povezava ni uspela (koda " + status + ")");
+                        if (cid != null) reject(cid, "NetworkError", "Povezava ni uspela (koda " + status + ")" + (status == 133 ? ". Naprava je morda povezana z drugo napravo (ura, telefon) ali je preveč hkratnih povezav Bluetooth." : ""));
                         else if (was) js("window.__ble&&window.__ble._disc(" + JSONObject.quote(c.id) + ")");
                     }
                 });
