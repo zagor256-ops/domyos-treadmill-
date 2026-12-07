@@ -134,7 +134,10 @@
           try { AndroidApp.pickMedia(id, kind || 'video', lang || 'en'); } catch (e) { apend.delete(id); rej(e); }
         });
       },
-      url: function (uri) { return '/__media?u=' + encodeURIComponent(uri); },
+      url: function (uri) {                                                // lokalni strežnik (zanesljivo); rezerva: prestrezanje zahtev
+        var base = ''; try { base = AndroidApp.mediaBase ? AndroidApp.mediaBase() : ''; } catch (_) {}
+        return (base || '/__media?u=') + encodeURIComponent(uri);
+      },
       ok: function (uri) { try { return !!AndroidApp.mediaOk(uri); } catch (_) { return false; } },
     };
   }

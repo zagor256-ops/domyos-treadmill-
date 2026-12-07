@@ -59,7 +59,8 @@ Druga možnost: na računalniku odpri **Releases → latest → domyos-trail.apk
 ## Dobro je vedeti
 
 - Jezik (angleščina ali slovenščina) izbereš zgoraj desno v nastavitvah; privzeta je angleščina, privzet je temni način.
-- Aplikacija ima svoje shranjevanje, ločeno od brskalnika. Zgodovina iz brskalnika na TV se ne prenese sama.
+- Aplikacija ima svoje shranjevanje, ločeno od brskalnika. Zgodovino preneseš z **Varnostna kopija → Shrani varnostno kopijo** (v brskalniku) in **Obnovi iz kopije** (v aplikaciji).
+- Izvoz TCX in varnostna kopija se v aplikaciji shranita v **Prenosi/Domyos Trail**; z gumbom **Deli** datoteko pošlješ npr. v Strava ali Garmin Connect, s **Shrani kot** pa na USB ključek.
 - Zemljevid deluje s ploščicami OpenStreetMap (potrebna je internetna povezava).
 - Slovenski glas je odvisen od govornega mehanizma na TV; če slovenščine nima, govori v privzetem jeziku.
 - Aplikacija si zapomni izbrani video (samo naslov datoteke, video se ne kopira). Shranjena pot se naloži v celoti, dokler video ostane na istem mestu in je USB ključek vtaknjen; sicer te vpraša, da ga izbereš znova.

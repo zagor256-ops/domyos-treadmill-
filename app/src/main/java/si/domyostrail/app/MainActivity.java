@@ -55,16 +55,18 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
+    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_SAVE_AS = 13, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
 
     WebView web;
     BleBridge ble;
     TtsBridge tts;
+    MediaServer media;
     ValueCallback<Uri[]> fileCb;
     boolean fileVideo;
     boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
     boolean en = true;                                                    // jezik sporočil aplikacije
     String mediaCall;                                                     // izbira videa za stran (zapomni si ga)
+    byte[] saveAsData;                                                    // podatki za »Shrani kot …«
 
     @Override
     protected void onCreate(Bundle state) {
@@ -86,6 +88,9 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);   // video z lokalnega strežnika (http://127.0.0.1)
+        media = new MediaServer(this);
+        try { media.start(); } catch (Exception e) { media = null; }
 
         ble = new BleBridge(this, web);
         tts = new TtsBridge(this);
@@ -160,9 +165,12 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ video: neposredno z ključa ali mape (brez kopiranja), po delih (Range)
+    /** Tok, ki se ustavi po n bajtih (šteto od začetka datoteke, tudi preskočene). */
     static class Limited extends FilterInputStream {
         long left;
         Limited(InputStream in, long n) { super(in); left = n; }
+        @Override public long skip(long n) throws IOException { long k = super.skip(Math.min(n, Math.max(left, 0))); if (k > 0) left -= k; return k; }
+        @Override public int available() throws IOException { return (int) Math.min(super.available(), Math.max(left, 0)); }
         @Override public int read() throws IOException { if (left <= 0) return -1; int b = super.read(); if (b >= 0) left--; return b; }
         @Override public int read(byte[] b, int off, int len) throws IOException {
             if (left <= 0) return -1;
@@ -203,11 +211,12 @@ public class MainActivity extends Activity {
                     h.put("Content-Range", "bytes */" + size);
                     return new WebResourceResponse(mime, null, 416, "Range Not Satisfiable", h, new ByteArrayInputStream(new byte[0]));
                 }
-                fis.getChannel().position(start);
+                // Pozor: WebView sam preskoči začetek obsega (start) v vrnjenem toku, zato tok vrnemo od začetka datoteke
+                // in ga le omejimo na konec obsega. Če bi ga tudi mi premaknili na start, bi bil začetek preskočen dvakrat.
                 long len = end - start + 1;
                 h.put("Content-Range", "bytes " + start + "-" + end + "/" + size);
                 h.put("Content-Length", String.valueOf(len));
-                return new WebResourceResponse(mime, null, 206, "Partial Content", h, new Limited(fis, len));
+                return new WebResourceResponse(mime, null, 206, "Partial Content", h, new Limited(fis, end + 1));
             }
             if (size > 0) h.put("Content-Length", String.valueOf(size));
             return new WebResourceResponse(mime, null, 200, "OK", h, fis);
@@ -288,6 +297,71 @@ public class MainActivity extends Activity {
             pfd.close();
             return true;
         } catch (Exception e) { return false; }
+    }
+
+    // ------------------------------------------------------------------ izvoz: Prenosi, Deli, Shrani kot (npr. na USB ključek)
+    static String safeName(String n) {
+        String s = n == null ? "" : n.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (s.isEmpty() || s.startsWith(".")) s = "domyos-trail" + s;
+        return s;
+    }
+
+    /** Shrani v Prenosi/Domyos Trail in ponudi Deli ali Shrani kot. Vrne opis mesta ali null. */
+    String saveToDownloads(String name, String mime, byte[] data) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Domyos Trail");
+                Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (u == null) return null;
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { if (o == null) return null; o.write(data); }
+                return "Download/Domyos Trail/" + name;
+            }
+            File d = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (d == null) return null;
+            d.mkdirs();
+            File f = new File(d, name);
+            try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
+            return f.getAbsolutePath();
+        } catch (Exception e) { return null; }
+    }
+
+    void saveFile(String name, String mime, String text) {
+        final String n = safeName(name);
+        final byte[] data = text.getBytes(StandardCharsets.UTF_8);
+        String where = saveToDownloads(n, mime, data);
+        try (FileOutputStream o = new FileOutputStream(new File(ShareProvider.dir(this), n))) { o.write(data); }
+        catch (Exception ignored) { }
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(where != null ? t("Shranjeno", "Saved") : t("Datoteka je pripravljena", "File ready"))
+                .setMessage(where != null ? where : n)
+                .setPositiveButton(t("Deli …", "Share …"), (d, w) -> share(n, mime))
+                .setNeutralButton(t("Shrani kot …", "Save as …"), (d, w) -> saveAs(n, mime, data))
+                .setNegativeButton(t("V redu", "OK"), null);
+        b.show();
+    }
+
+    void share(String name, String mime) {
+        Uri u = Uri.parse("content://" + ShareProvider.AUTHORITY + "/" + Uri.encode(name));
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType(mime.endsWith("json") ? "application/json" : "application/octet-stream");   // več aplikacij (Strava, Garmin) sprejme splošen tip
+        i.putExtra(Intent.EXTRA_STREAM, u);
+        i.putExtra(Intent.EXTRA_SUBJECT, name);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivity(Intent.createChooser(i, t("Deli z …", "Share with …"))); }
+        catch (Exception e) { toast(t("Ni aplikacije za deljenje.", "No app to share with.")); }
+    }
+
+    void saveAs(String name, String mime, byte[] data) {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(mime);
+        i.putExtra(Intent.EXTRA_TITLE, name);
+        if (i.resolveActivity(getPackageManager()) == null) { toast(t("Na tej napravi ni izbirnika za shranjevanje; datoteka je v mapi Prenosi.", "No save dialog on this device; the file is in Downloads.")); return; }
+        saveAsData = data;
+        try { startActivityForResult(i, REQ_SAVE_AS); } catch (Exception e) { saveAsData = null; }
     }
 
     // ------------------------------------------------------------------ naložena različica strani (HTML z USB ključka ali iz mape)
@@ -407,6 +481,14 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_MEDIA) { mediaChosen(res == RESULT_OK && data != null ? data.getData() : null); return; }
+        if (req == REQ_SAVE_AS) {
+            byte[] b = saveAsData; saveAsData = null;
+            if (res == RESULT_OK && data != null && data.getData() != null && b != null) {
+                try (java.io.OutputStream o = getContentResolver().openOutputStream(data.getData())) { if (o != null) o.write(b); toast(t("Shranjeno.", "Saved.")); }
+                catch (Exception e) { toast(t("Shranjevanje ni uspelo: ", "Saving failed: ") + e.getMessage()); }
+            }
+            return;
+        }
         if (req != REQ_FILE) return;
         if (pickingHtml) { loadHtmlFrom(res == RESULT_OK && data != null ? data.getData() : null); return; }
         if (fileCb == null) return;
@@ -547,6 +629,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         if (ble != null) ble.shutdown();
         if (tts != null) tts.shutdown();
+        if (media != null) media.stop();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -566,6 +649,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean mediaOk(String uri) { return MainActivity.this.mediaOk(uri); }
+
+        /** Naslov lokalnega strežnika za video (prazno, če ne teče). */
+        @JavascriptInterface
+        public String mediaBase() { return media == null ? "" : media.base(); }
+
+        @JavascriptInterface
+        public void saveFile(String name, String mime, String text, String lang) {
+            en = !"sl".equals(lang);
+            runOnUiThread(() -> MainActivity.this.saveFile(name, mime == null ? "application/octet-stream" : mime, text == null ? "" : text));
+        }
 
         @JavascriptInterface
         public String htmlInfo() {
