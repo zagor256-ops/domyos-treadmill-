@@ -1678,10 +1678,18 @@ class HrLink {
     this.onMessage(tr('povezano', 'connected'));
   }
   async reconnect() {
-    for (let i = 1; i <= 40 && !this.disposed; i++) {
-      this.onMessage(tr(`prekinjeno, poskušam znova (${i}) …`, `disconnected, retrying (${i}) …`));
-      await sleep(Math.min(1000 * i, 5000));
-      try { await this.attach(); return; } catch (_) { /* naslednji poskus */ }
+    if (this.reconnecting) return;
+    this.reconnecting = true;
+    for (let i = 1; i <= 5 && !this.disposed; i++) {                    // malo poskusov: neprestano povezovanje moti Bluetooth daljinec TV boxa
+      this.onMessage(tr(`prekinjeno, poskušam znova (${i}/5) …`, `disconnected, retrying (${i}/5) …`));
+      await sleep(3000 * i);
+      if (this.disposed) break;
+      try { await this.attach(); this.reconnecting = false; return; } catch (_) { /* naslednji poskus */ }
+    }
+    this.reconnecting = false;
+    if (!this.disposed) {
+      this.dispose();
+      this.onMessage(tr('ni povezave. Garmin HRM 600/Pro: preklopi pas na odprto povezavo (dvakrat hitro pritisni gumb, lučka zeleno utripne 3-krat) in znova pritisni »Poveži merilnik utripa«.', 'not connected. Garmin HRM 600/Pro: switch the strap to the open connection (press the button twice quickly; the LED flashes green 3 times) and press "Connect heart rate monitor" again.'));
     }
   }
   dispose() { this.disposed = true; try { this.device.gatt.disconnect(); } catch (_) {} }

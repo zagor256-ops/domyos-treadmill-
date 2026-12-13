@@ -330,17 +330,14 @@ public class BleBridge {
         c.gatt = Build.VERSION.SDK_INT >= 23 ? d.connectGatt(act, false, callback(c), BluetoothDevice.TRANSPORT_LE) : d.connectGatt(act, false, callback(c));
     }
 
-    /** Koda 133 (GATT_ERROR) ipd. je na Androidu pogosto prehodna: zapri, počakaj, poskusi znova; v tretje še s seznanitvijo (nekateri pasovi, npr. Garmin, jo zahtevajo). */
+    /** Koda 133 (GATT_ERROR) ipd. je na Androidu pogosto prehodna: zapri, počakaj, poskusi znova (največ dvakrat). */
     boolean retry(final Conn c, int status) {
-        if (c.connectCall == null || c.tries >= 3 || conns.get(c.id) != c) return false;
+        if (c.connectCall == null || c.tries >= 2 || conns.get(c.id) != c) return false;
         if (status != 133 && status != 8 && status != 62 && status != 147 && status != 257) return false;
         c.tries++;
         try { if (c.gatt != null) { c.gatt.disconnect(); c.gatt.close(); } } catch (Exception ignored) { }
         c.gatt = null;
-        long wait = 700L * c.tries;
-        if (c.tries == 3) {
-            try { if (c.dev.getBondState() == BluetoothDevice.BOND_NONE && c.dev.createBond()) wait = 6000; } catch (Exception ignored) { }
-        }
+        long wait = 1000L * c.tries;                                   // brez samodejne seznanitve: okno za seznanitev ugrabi daljinec
         ui.postDelayed(() -> { if (c.connectCall != null && conns.get(c.id) == c && c.gatt == null) open(c); }, wait);
         return true;
     }
