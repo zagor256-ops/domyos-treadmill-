@@ -14,11 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Stran v aplikacijo (domyos-trail.html -> assets/www/index.html)
+      - name: Stran v aplikacijo (trakorama.html -> assets/www/index.html)
         run: |
-          test -f domyos-trail.html || { echo "V korenu repozitorija ni datoteke domyos-trail.html"; exit 1; }
+          # novo ime trakorama.html; staro domyos-trail.html velja le, če novega še ni
+          SRC=trakorama.html; test -f "$SRC" || SRC=domyos-trail.html
+          test -f "$SRC" || { echo "V korenu repozitorija ni datoteke trakorama.html"; exit 1; }
           mkdir -p app/src/main/assets/www
-          cp domyos-trail.html app/src/main/assets/www/index.html
+          cp "$SRC" app/src/main/assets/www/index.html
 
       - uses: actions/setup-java@v4
         with:
@@ -33,19 +35,21 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Preimenuj APK
-        run: cp app/build/outputs/apk/release/app-release.apk domyos-trail.apk
+        run: cp app/build/outputs/apk/release/app-release.apk trakorama.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: domyos-trail-apk
-          path: domyos-trail.apk
+          name: trakorama-apk
+          path: trakorama.apk
 
+      # Stalna povezava za prenos (tudi na TV z aplikacijo Downloader):
+      # https://github.com/<uporabnik>/<repozitorij>/releases/latest/download/trakorama.apk
       - name: Objavi kot izdajo "latest"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest domyos-trail.apk \
-            --title "Domyos Trail (gradnja ${{ github.run_number }})" \
-            --notes "Samodejna gradnja iz ${{ github.sha }}. Namesti domyos-trail.apk na Android TV." \
+          gh release create latest trakorama.apk \
+            --title "Trakorama (gradnja ${{ github.run_number }})" \
+            --notes "Samodejna gradnja iz ${{ github.sha }}. Namesti trakorama.apk na Android TV." \
             --latest
