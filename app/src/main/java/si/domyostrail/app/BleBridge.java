@@ -44,7 +44,7 @@ import java.util.UUID;
 
 /**
  * Most med stranjo in Androidovim Bluetooth LE. Na strani ga android-bridge.js predstavi kot navigator.bluetooth
- * (Web Bluetooth), zato domyos-trail.html ostane enak kot v Chromu.
+ * (Web Bluetooth), zato trakorama.html ostane enak kot v Chromu.
  * Vsi klici iz strani so asinhroni: rezultat se vrne s window.__ble._res(id, ok, podatki).
  */
 @SuppressLint("MissingPermission")
@@ -69,7 +69,7 @@ public class BleBridge {
     class Conn {
         final String id; BluetoothGatt gatt; String connectCall; boolean connected; int tries; BluetoothDevice dev;
         final ArrayDeque<Op> q = new ArrayDeque<>(); Op cur;
-        final Runnable opTimeout = () -> finishOp(this, false, "Steza ni odgovorila");
+        final Runnable opTimeout = () -> finishOp(this, false, act.t("Naprava ni odgovorila", "The device did not respond"));
         Conn(String id) { this.id = id; }
     }
 
@@ -106,6 +106,10 @@ public class BleBridge {
         return b;
     }
 
+    /** Jezik oken in sporočil (stran ga pošlje ob zagonu). */
+    @JavascriptInterface
+    public void setLang(final String lang) { act.en = !"sl".equals(lang); }
+
     // ------------------------------------------------------------------ dovoljenja
     String[] perms() {
         if (Build.VERSION.SDK_INT >= 31) return new String[]{"android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT"};
@@ -128,16 +132,16 @@ public class BleBridge {
     @JavascriptInterface
     public void requestDevice(final String callId, final String optsJson) {
         ui.post(() -> withPerms(() -> showChooser(callId, optsJson),
-                () -> reject(callId, "NotAllowedError", "Dovoljenje za Bluetooth ni bilo odobreno")));
+                () -> reject(callId, "NotAllowedError", act.t("Dovoljenje za Bluetooth ni bilo odobreno", "Bluetooth permission was not granted"))));
     }
 
     static class Found { String id, name; boolean ok; Found(String id, String name) { this.id = id; this.name = name; } }
 
     void showChooser(final String callId, String optsJson) {
-        if (adapter == null) { reject(callId, "NotFoundError", "Ta naprava nima Bluetootha"); return; }
-        if (!adapter.isEnabled()) { reject(callId, "NotFoundError", "Bluetooth je izklopljen. Vklopi ga v nastavitvah."); return; }
+        if (adapter == null) { reject(callId, "NotFoundError", act.t("Ta naprava nima Bluetootha", "This device has no Bluetooth")); return; }
+        if (!adapter.isEnabled()) { reject(callId, "NotFoundError", act.t("Bluetooth je izklopljen. Vklopi ga v nastavitvah.", "Bluetooth is off. Turn it on in the settings.")); return; }
         final BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
-        if (scanner == null) { reject(callId, "NotFoundError", "Iskanje Bluetooth naprav ni na voljo"); return; }
+        if (scanner == null) { reject(callId, "NotFoundError", act.t("Iskanje Bluetooth naprav ni na voljo", "Bluetooth scanning is not available")); return; }
 
         boolean acceptAll = false;
         final List<String> prefixes = new ArrayList<>(), names = new ArrayList<>();
@@ -166,7 +170,7 @@ public class BleBridge {
         final AddFn add = (f) -> {
             for (Found x : found) if (x.id.equals(f.id)) return;
             found.add(f);
-            list.add((f.name != null && !f.name.isEmpty() ? f.name : "(brez imena)") + "   " + f.id);
+            list.add((f.name != null && !f.name.isEmpty() ? f.name : act.t("(brez imena)", "(no name)")) + "   " + f.id);
             if (found.size() == 1 && dh[0] != null) {                     // daljinec: fokus takoj na seznam
                 final android.widget.ListView lv = dh[0].getListView();
                 lv.post(() -> { lv.requestFocus(); lv.setSelection(0); });
@@ -198,15 +202,15 @@ public class BleBridge {
 
             @Override
             public void onScanFailed(int code) {
-                ui.post(() -> { if (!done[0]) list.add("Iskanje ni uspelo (koda " + code + ")"); });
+                ui.post(() -> { if (!done[0]) list.add(act.t("Iskanje ni uspelo (koda ", "Scan failed (code ") + code + ")"); });
             }
         };
 
         final AlertDialog dlg = new AlertDialog.Builder(act)
-                .setTitle("Iščem naprave …")
+                .setTitle(act.t("Iščem naprave …", "Searching for devices …"))
                 .setAdapter(list, null)
-                .setNegativeButton("Prekliči", null)
-                .setNeutralButton("Pokaži vse", null)
+                .setNegativeButton(act.t("Prekliči", "Cancel"), null)
+                .setNeutralButton(act.t("Pokaži vse", "Show all"), null)
                 .create();
         dh[0] = dlg;
         final Runnable stop = () -> { try { scanner.stopScan(cb); } catch (Exception ignored) { } };
@@ -216,7 +220,7 @@ public class BleBridge {
             nb.setOnClickListener(v -> {                                    // ne zapre okna: doda še ostale naprave z imenom
                 all[0] = true; nb.setVisibility(android.view.View.GONE);
                 for (Found f : seen) if (f.name != null) add.run(f);
-                dlg.setTitle("Vse naprave v bližini");
+                dlg.setTitle(act.t("Vse naprave v bližini", "All nearby devices"));
             });
             dlg.getListView().setOnItemClickListener((p, v, pos, id) -> {
             if (pos >= found.size()) return;
@@ -236,12 +240,12 @@ public class BleBridge {
 
         ScanSettings st = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build();
         try { scanner.startScan(null, st, cb); }
-        catch (Exception e) { list.add("Iskanje ni uspelo: " + e.getMessage()); }
+        catch (Exception e) { list.add(act.t("Iskanje ni uspelo: ", "Scan failed: ") + e.getMessage()); }
 
         ui.postDelayed(() -> {                                             // nič najdenega: namig
             if (done[0] || !found.isEmpty()) return;
-            String t = "Ne najdem naprave. Je vklopljena in ni povezana z drugo aplikacijo? Poskusi »Pokaži vse«.";
-            if (Build.VERSION.SDK_INT < 31 && !locationOn()) t = "Ne najdem naprave: na tej različici Androida mora biti vklopljena lokacija.";
+            String t = act.t("Ne najdem naprave. Je vklopljena in ni povezana z drugo aplikacijo? Poskusi »Pokaži vse«.", "No device found. Is it on and not connected to another app? Try Show all.");
+            if (Build.VERSION.SDK_INT < 31 && !locationOn()) t = act.t("Ne najdem naprave: na tej različici Androida mora biti vklopljena lokacija.", "No device found: this Android version needs location turned on.");
             dlg.setTitle(t);
         }, 10000);
         ui.postDelayed(() -> { if (!done[0]) stop.run(); }, 60000);         // iskanje ne teče v nedogled
@@ -301,11 +305,11 @@ public class BleBridge {
     @JavascriptInterface
     public void connect(final String callId, final String id) {
         ui.post(() -> withPerms(() -> doConnect(callId, id),
-                () -> reject(callId, "NotAllowedError", "Dovoljenje za Bluetooth ni bilo odobreno")));
+                () -> reject(callId, "NotAllowedError", act.t("Dovoljenje za Bluetooth ni bilo odobreno", "Bluetooth permission was not granted"))));
     }
 
     void doConnect(final String callId, final String id) {
-        if (adapter == null || !adapter.isEnabled()) { reject(callId, "NetworkError", "Bluetooth je izklopljen"); return; }
+        if (adapter == null || !adapter.isEnabled()) { reject(callId, "NetworkError", act.t("Bluetooth je izklopljen", "Bluetooth is off")); return; }
         Conn old = conns.get(id);
         if (old != null) closeConn(old, false);
         final Conn c = new Conn(id);
@@ -320,7 +324,7 @@ public class BleBridge {
             if (c.connectCall != null && conns.get(id) == c) {
                 String cid = c.connectCall; c.connectCall = null;
                 closeConn(c, false);
-                reject(cid, "NetworkError", "Povezava z napravo ni uspela (ni odziva)");
+                reject(cid, "NetworkError", act.t("Povezava z napravo ni uspela (ni odziva)", "Could not connect to the device (no response)"));
             }
         }, 40000);
     }
@@ -359,7 +363,7 @@ public class BleBridge {
                         String cid = c.connectCall; c.connectCall = null;
                         boolean was = c.connected;
                         closeConn(c, false);
-                        if (cid != null) reject(cid, "NetworkError", "Povezava ni uspela (koda " + status + ")" + (status == 133 ? ". Naprava je morda povezana z drugo napravo (ura, telefon) ali je preveč hkratnih povezav Bluetooth." : ""));
+                        if (cid != null) reject(cid, "NetworkError", act.t("Povezava ni uspela (koda ", "Connection failed (code ") + status + ")" + (status == 133 ? act.t(". Naprava je morda povezana z drugo napravo (ura, telefon) ali je preveč hkratnih povezav Bluetooth.", ". The device may be connected elsewhere (watch, phone) or there are too many Bluetooth connections.") : ""));
                         else if (was) js("window.__ble&&window.__ble._disc(" + JSONObject.quote(c.id) + ")");
                     }
                 });
@@ -494,7 +498,7 @@ public class BleBridge {
         ui.post(() -> {
             final Conn c = conns.get(id);
             final BluetoothGattCharacteristic k = find(id, svc, ch);
-            if (c == null || k == null) { reject(callId, "NetworkError", "Ni povezave s stezo"); return; }
+            if (c == null || k == null) { reject(callId, "NetworkError", act.t("Ni povezave s stezo", "Not connected to the device")); return; }
             final byte[] data = unhex(hexData);
             int p = k.getProperties();
             final int type = (withResponse && (p & BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) || (p & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) == 0

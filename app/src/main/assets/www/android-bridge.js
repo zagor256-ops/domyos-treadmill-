@@ -1,11 +1,12 @@
 /*
- * Domyos Trail - most za aplikacijo Android.
+ * Trakorama - most za aplikacijo Android.
  * WebView nima Web Bluetooth in govora; tu ju zgradimo nad AndroidBle in AndroidTts (Java),
- * tako da domyos-trail.html ostane enak kot v Chromu.
+ * tako da trakorama.html ostane enak kot v Chromu.
  */
 (function () {
   'use strict';
   if (!window.AndroidBle) return;
+  try { if (AndroidBle.setLang) AndroidBle.setLang(localStorage.getItem('domyos-trail:lang') || 'en'); } catch (_) {}
 
   var ALIAS = {
     heart_rate: '0000180d-0000-1000-8000-00805f9b34fb',

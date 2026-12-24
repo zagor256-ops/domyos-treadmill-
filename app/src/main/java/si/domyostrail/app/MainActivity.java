@@ -48,7 +48,7 @@ import java.util.Map;
 import org.json.JSONObject;
 
 /**
- * Domyos Trail za Android TV: stran (domyos-trail.html) teče v vgrajenem brskalniku (WebView).
+ * Trakorama (prej Domyos Trail) za Android TV: stran (trakorama.html) teče v vgrajenem brskalniku (WebView).
  * Stran se naloži z varnega naslova https://appassets.androidplatform.net/, zato delujejo shranjevanje
  * in ploščice OpenStreetMap. Bluetooth (WebView ga nima) in govor priskrbi aplikacija sama.
  */
@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     ValueCallback<Uri[]> fileCb;
     boolean fileVideo;
     boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
-    boolean en = true;                                                    // jezik sporočil aplikacije
+    volatile boolean en = true;                                                    // jezik sporočil aplikacije
     String mediaCall;                                                     // izbira videa za stran (zapomni si ga)
     byte[] saveAsData;                                                    // podatki za »Shrani kot …«
 
@@ -127,9 +127,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        dropOldHtml();                                                    // pred nalaganjem, sicer se po posodobitvi še enkrat odpre stara stran
         if (state != null) web.restoreState(state);
         else web.loadUrl(ORIGIN + "/index.html");
-        dropOldHtml();
     }
 
     boolean isTv() {
@@ -302,22 +302,22 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ izvoz: Prenosi, Deli, Shrani kot (npr. na USB ključek)
     static String safeName(String n) {
         String s = n == null ? "" : n.replaceAll("[^A-Za-z0-9._-]", "_");
-        if (s.isEmpty() || s.startsWith(".")) s = "domyos-trail" + s;
+        if (s.isEmpty() || s.startsWith(".")) s = "trakorama" + s;
         return s;
     }
 
-    /** Shrani v Prenosi/Domyos Trail in ponudi Deli ali Shrani kot. Vrne opis mesta ali null. */
+    /** Shrani v Prenosi/Trakorama in ponudi Deli ali Shrani kot. Vrne opis mesta ali null. */
     String saveToDownloads(String name, String mime, byte[] data) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 android.content.ContentValues cv = new android.content.ContentValues();
                 cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
                 cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
-                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Domyos Trail");
+                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Trakorama");
                 Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
                 if (u == null) return null;
                 try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { if (o == null) return null; o.write(data); }
-                return "Download/Domyos Trail/" + name;
+                return "Download/Trakorama/" + name;
             }
             File d = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
             if (d == null) return null;
@@ -392,7 +392,7 @@ public class MainActivity extends Activity {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         if (i.resolveActivity(getPackageManager()) != null) {
-            try { startActivityForResult(Intent.createChooser(i, t("Izberi domyos-trail.html", "Choose domyos-trail.html")), REQ_FILE); return; }
+            try { startActivityForResult(Intent.createChooser(i, t("Izberi trakorama.html", "Choose trakorama.html")), REQ_FILE); return; }
             catch (ActivityNotFoundException ignored) { }
         }
         browseFiles();
@@ -407,7 +407,7 @@ public class MainActivity extends Activity {
             String html = new String(b, StandardCharsets.UTF_8);
             String low = html.toLowerCase(Locale.ROOT);
             if (b.length > 8 * 1024 * 1024 || !low.contains("<html") || !low.contains("domyoslink")) {
-                toast(t("To ni datoteka Domyos Trail (domyos-trail.html).", "This is not a Domyos Trail file (domyos-trail.html)."));
+                toast(t("To ni datoteka Trakorama (trakorama.html).", "This is not a Trakorama file (trakorama.html)."));
                 return;
             }
             FileOutputStream o = new FileOutputStream(customHtml());
@@ -416,7 +416,7 @@ public class MainActivity extends Activity {
             String name = u.getLastPathSegment();
             if (name != null && name.contains("/")) name = name.substring(name.lastIndexOf('/') + 1);
             getSharedPreferences("page", MODE_PRIVATE).edit()
-                    .putInt("apk", versionCode()).putString("name", name == null ? "domyos-trail.html" : name)
+                    .putInt("apk", versionCode()).putString("name", name == null ? "trakorama.html" : name)
                     .putLong("time", System.currentTimeMillis()).apply();
             toast(t("Nova različica strani je naložena.", "The new page version is loaded."));
             web.clearCache(false);
@@ -547,7 +547,7 @@ public class MainActivity extends Activity {
         }
         final List<File> roots = rootList;
         new AlertDialog.Builder(this)
-                .setTitle(dir == null ? (mediaCall != null ? t("Izberi video", "Choose video") : pickingHtml ? t("Izberi domyos-trail.html", "Choose domyos-trail.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
+                .setTitle(dir == null ? (mediaCall != null ? t("Izberi video", "Choose video") : pickingHtml ? t("Izberi trakorama.html", "Choose trakorama.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     File f = items.get(which);
                     if (f == null) showDir(null, roots);
@@ -667,7 +667,7 @@ public class MainActivity extends Activity {
                 android.content.SharedPreferences sp = getSharedPreferences("page", MODE_PRIVATE);
                 boolean custom = customHtml().exists();
                 o.put("custom", custom);
-                if (custom) { o.put("name", sp.getString("name", "domyos-trail.html")); o.put("time", sp.getLong("time", 0)); }
+                if (custom) { o.put("name", sp.getString("name", "trakorama.html")); o.put("time", sp.getLong("time", 0)); }
             } catch (Exception ignored) { }
             return o.toString();
         }

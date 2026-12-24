@@ -1,12 +1,16 @@
-# Domyos Trail za Android TV
+# Trakorama za Android TV
 
-Aplikacija (APK) za Android TV, zgrajena iz `domyos-trail.html`. Gradi jo GitHub v oblaku, zato Android Studio ni potreben.
+(prej Domyos Trail; stran in APK se zdaj imenujeta `trakorama.html` in `trakorama.apk`; repozitorij in paket aplikacije sta ostala `domyos-trail`, da se nova različica namesti čez staro in podatki ostanejo)
+
+**Prehod s starega imena:** na GitHubu naloži `trakorama.html` in staro `domyos-trail.html` izbriši (gradnja sicer vzame novo, staro pa le, če nove ni). Zamenjaj tudi `.github/workflows/build-apk.yml`. APK se zdaj objavi kot `trakorama.apk`, zato na TV v aplikaciji Downloader popravi povezavo (konec `…/download/trakorama.apk`).
+
+Aplikacija (APK) za Android TV, zgrajena iz `trakorama.html`. Gradi jo GitHub v oblaku, zato Android Studio ni potreben.
 
 ## Kaj je v projektu
 
 | Datoteka | Kaj dela |
 |---|---|
-| `domyos-trail.html` | tvoja aplikacija; ob vsaki gradnji gre v APK |
+| `trakorama.html` | tvoja aplikacija; ob vsaki gradnji gre v APK |
 | `app/src/main/assets/www/android-bridge.js` | na strani doda Bluetooth in govor, ki ju Androidov vgrajeni brskalnik nima |
 | `app/src/main/java/.../MainActivity.java` | celozaslonski prikaz, zaslon ne ugasne, izbira datotek, tipka Nazaj |
 | `app/src/main/java/.../BleBridge.java` | povezava s stezo in merilnikom utripa prek Androidovega Bluetootha |
@@ -34,10 +38,10 @@ Aplikacija (APK) za Android TV, zgrajena iz `domyos-trail.html`. Gradi jo GitHub
 
 1. Namesti **Downloader** (AFTVnews) in mu v nastavitvah TV dovoli nameščanje neznanih aplikacij.
 2. V Downloader vpiši:
-   `https://github.com/TVOJE-UPORABNISKO-IME/domyos-trail/releases/latest/download/domyos-trail.apk`
-3. Potrdi namestitev. Aplikacija se pojavi med aplikacijami na TV kot **Domyos Trail**.
+   `https://github.com/TVOJE-UPORABNISKO-IME/domyos-trail/releases/latest/download/trakorama.apk`
+3. Potrdi namestitev. Aplikacija se pojavi med aplikacijami na TV kot **Trakorama**.
 
-Druga možnost: na računalniku odpri **Releases → latest → domyos-trail.apk**, ga prenesi na USB ključek in namesti z upraviteljem datotek na TV.
+Druga možnost: na računalniku odpri **Releases → latest → trakorama.apk**, ga prenesi na USB ključek in namesti z upraviteljem datotek na TV.
 
 ## Podprte steze
 
@@ -52,15 +56,15 @@ Druga možnost: na računalniku odpri **Releases → latest → domyos-trail.apk
 
 ## Posodobitve
 
-**Samo stran (HTML), brez nove namestitve:** novi `domyos-trail.html` kopiraj na USB ključek ali v mapo na TV. V aplikaciji na dnu nastavitev v razdelku **Aplikacija za Android** klikni **Naloži novo različico strani (HTML)** in izberi datoteko. Stran se takoj znova naloži; nastavitve, poti in zgodovina ostanejo. Z gumbom **Vrni vgrajeno različico** se vrneš na stran, ki je v APK-ju.
+**Samo stran (HTML), brez nove namestitve:** novi `trakorama.html` kopiraj na USB ključek ali v mapo na TV. V aplikaciji na dnu nastavitev v razdelku **Aplikacija za Android** klikni **Naloži novo različico strani (HTML)** in izberi datoteko. Stran se takoj znova naloži; nastavitve, poti in zgodovina ostanejo. Z gumbom **Vrni vgrajeno različico** se vrneš na stran, ki je v APK-ju.
 
-**Cela aplikacija (APK):** ko spremeniš `domyos-trail.html` ali Androidov del, ga na GitHubu zamenjaš (**Add file → Upload files**) in potrdiš. Gradnja steče sama. Novo različico namestiš čez staro po istem postopku; podatki ostanejo. Ob novi različici APK ima prednost vgrajena stran (prej naložena se pozabi, ker je vgrajena verjetno novejša).
+**Cela aplikacija (APK):** ko spremeniš `trakorama.html` ali Androidov del, ga na GitHubu zamenjaš (**Add file → Upload files**) in potrdiš. Gradnja steče sama. Novo različico namestiš čez staro po istem postopku; podatki ostanejo. Ob novi različici APK ima prednost vgrajena stran (prej naložena se pozabi, ker je vgrajena verjetno novejša).
 
 ## Dobro je vedeti
 
 - Jezik (angleščina ali slovenščina) izbereš zgoraj desno v nastavitvah; privzeta je angleščina, privzet je temni način.
 - Aplikacija ima svoje shranjevanje, ločeno od brskalnika. Zgodovino preneseš z **Varnostna kopija → Shrani varnostno kopijo** (v brskalniku) in **Obnovi iz kopije** (v aplikaciji).
-- Izvoz TCX in varnostna kopija se v aplikaciji shranita v **Prenosi/Domyos Trail**; z gumbom **Deli** datoteko pošlješ npr. v Strava ali Garmin Connect, s **Shrani kot** pa na USB ključek.
+- Izvoz TCX in varnostna kopija se v aplikaciji shranita v **Prenosi/Trakorama**; z gumbom **Deli** datoteko pošlješ npr. v Strava ali Garmin Connect, s **Shrani kot** pa na USB ključek.
 - Zemljevid deluje s ploščicami OpenStreetMap (potrebna je internetna povezava).
 - Slovenski glas je odvisen od govornega mehanizma na TV; če slovenščine nima, govori v privzetem jeziku.
 - Aplikacija si zapomni izbrani video (samo naslov datoteke, video se ne kopira). Shranjena pot se naloži v celoti, dokler video ostane na istem mestu in je USB ključek vtaknjen; sicer te vpraša, da ga izbereš znova.
