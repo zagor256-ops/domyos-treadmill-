@@ -1,74 +1,144 @@
-# Trakorama za Android TV
+# Trakorama
 
-(prej Domyos Trail; stran in APK se zdaj imenujeta `trakorama.html` in `trakorama.apk`; repozitorij in paket aplikacije sta ostala `domyos-trail`, da se nova različica namesti čez staro in podatki ostanejo)
+**Run real routes on your treadmill.** Trakorama plays a video of a route at the speed you are running and sets the treadmill incline to match the terrain from a GPX file.
 
-**Prehod s starega imena:** na GitHubu naloži `trakorama.html` in staro `domyos-trail.html` izbriši (gradnja sicer vzame novo, staro pa le, če nove ni). Zamenjaj tudi `.github/workflows/build-apk.yml`. APK se zdaj objavi kot `trakorama.apk`, zato na TV v aplikaciji Downloader popravi povezavo (konec `…/download/trakorama.apk`).
+![Trakorama during a run: route video with virtual opponents, live data, leaderboard, map and gradient profile](docs/screenshot.jpg)
 
-Aplikacija (APK) za Android TV, zgrajena iz `trakorama.html`. Gradi jo GitHub v oblaku, zato Android Studio ni potreben.
+It runs on Android TV with a remote control, and in Chrome or Edge on a computer. The interface is available in English and Slovenian. There is no account and no subscription.
 
-## Kaj je v projektu
+Author: Primož Škarget
 
-| Datoteka | Kaj dela |
+## Features
+
+- **Video that follows your speed.** Run faster and the video plays faster; stop and it pauses.
+- **Automatic incline** from the GPX elevation, smoothed to protect the incline motor.
+- **On-screen data:** speed, pace, distance, time to go, incline, heart rate zones, power, calories, map and a route profile coloured by gradient.
+- **Virtual opponents:** runners at a steady pace, random runners, runners matched to your own speed, or the ghost of a previous workout. They appear on the video and on a live leaderboard.
+- **Laps:** repeat a short route up to 20 times.
+- **Programs and goals:** intervals, custom programs, distance or time goals with voice guidance.
+- **Cool-down** after the finish, which you can interrupt at any time.
+- **Profiles:** each runner has separate settings, opponents, records and history.
+- **History and records,** with TCX export for services such as Strava and Garmin Connect.
+- **Bike mode** for FTMS smart trainers (experimental, not yet tested on a real trainer).
+- Metric or imperial units, dark or light theme.
+
+### Bike mode
+
+![Trakorama in bike mode: route video with virtual riders, cadence, power, leaderboard, map and gradient profile](docs/screenshot-bike.jpg)
+
+Switch the sport to cycling in the settings and the app shows speed, cadence and power, and your opponents ride bikes. On an FTMS smart trainer the resistance follows the gradient of the route.
+
+## What you need
+
+| | |
 |---|---|
-| `trakorama.html` | tvoja aplikacija; ob vsaki gradnji gre v APK |
-| `app/src/main/assets/www/android-bridge.js` | na strani doda Bluetooth in govor, ki ju Androidov vgrajeni brskalnik nima |
-| `app/src/main/java/.../MainActivity.java` | celozaslonski prikaz, zaslon ne ugasne, izbira datotek, tipka Nazaj |
-| `app/src/main/java/.../BleBridge.java` | povezava s stezo in merilnikom utripa prek Androidovega Bluetootha |
-| `app/src/main/java/.../TtsBridge.java` | glasovna obvestila prek Androidovega govora |
-| `.github/workflows/build-apk.yml` | samodejna gradnja na GitHubu |
-| `app/domyos-trail.jks` | podpisni ključ (vedno isti, da se posodobitve namestijo čez staro različico) |
+| **Treadmill** | A Domyos treadmill with the older Bluetooth protocol, or any treadmill that supports the Bluetooth FTMS standard. Developed and used with the Domyos T540C; other models are untested. |
+| **Device** | Android TV or another Android device with Android 6.0 or newer, or a computer with Chrome or Edge and Bluetooth |
+| **Route** | A video file (MP4) and a matching GPX, TCX or KML track. No videos are included. |
+| **Optional** | A Bluetooth heart rate monitor |
 
-## 1. Naloži projekt na GitHub
+A video without a track also works: enter the route length under **Video only**. There is then no incline or map.
 
-1. Na GitHubu ustvari nov repozitorij, npr. `domyos-trail` (**Public**, da lahko APK preneseš neposredno na TV).
-2. Na strani praznega repozitorija klikni **uploading an existing file**.
-3. Razširi ZIP in v okno povleci **vso vsebino** mape `domyos-trail-android`, tudi skrito mapo `.github`.
-   - Mac: v Finderju skrite datoteke pokažeš s **Cmd + Shift + .** (pika).
-4. Spodaj klikni **Commit changes**.
+## Installation
 
-## 2. Počakaj na gradnjo
+### Android TV
 
-1. Odpri zavihek **Actions**. Če te vpraša, potrdi, da se delovni postopki smejo izvajati.
-2. Gradnja »Zgradi APK« traja približno 3–6 minut. Ko je zelena kljukica, je APK pripravljen.
-3. Če gradnja ne uspe (rdeč križ): odpri jo, klikni na korak z napako in mi pošlji zadnjih 30 vrstic.
+1. Install the **Downloader** app from Google Play on the TV and allow it to install unknown apps.
+2. In Downloader, enter the address of the APK from this repository:
+   `https://github.com/<user>/<repository>/releases/latest/download/trakorama.apk`
+3. Confirm the installation. The app appears on the TV as **Trakorama**.
 
-## 3. Namesti na televizor
+You can also download `trakorama.apk` from [the latest release](../../releases/latest), copy it to a USB drive and install it with a file manager.
 
-**Najlažje z aplikacijo Downloader** (brezplačna, v trgovini Google Play na TV):
+To update, install the new APK over the old one. Your routes and history are kept.
 
-1. Namesti **Downloader** (AFTVnews) in mu v nastavitvah TV dovoli nameščanje neznanih aplikacij.
-2. V Downloader vpiši:
-   `https://github.com/TVOJE-UPORABNISKO-IME/domyos-trail/releases/latest/download/trakorama.apk`
-3. Potrdi namestitev. Aplikacija se pojavi med aplikacijami na TV kot **Trakorama**.
+### Computer
 
-Druga možnost: na računalniku odpri **Releases → latest → trakorama.apk**, ga prenesi na USB ključek in namesti z upraviteljem datotek na TV.
+Download [`trakorama.html`](trakorama.html) and open it in Chrome or Edge. Nothing needs to be installed.
 
-## Podprte steze
+## Your first run
 
-- **Domyos** s starejšim protokolom (npr. T540C, T900C).
-- **Steze s standardom FTMS** (Bluetooth Fitness Machine Service), npr. novejše Domyos in mnoge druge znamke. Aplikacija protokol prepozna sama in si ga zapomni.
+1. **Choose the language.** Open **Settings → Jezik / Language**.
+2. **Fill in your profile.** Under **Settings → Profile**, enter your weight, height and maximum heart rate. They are used for the power estimate, step estimate and heart rate zones.
+3. **Add the route.** On the home screen, choose the **Video** and the **GPX route**. The app remembers them for next time.
+4. **Connect the treadmill.** Switch it on, close other apps that use it and select **Find and connect treadmill**. If it is not in the list, turn on **Show all Bluetooth devices** in the settings.
+5. **Connect a heart rate monitor** if you have one.
+6. **Add opponents** if you want company. **Opponents at my speed** is a good start.
+7. Select **Start**, then press the **Start key on the treadmill console**. The belt never starts from the app.
 
-## 4. Prvi zagon
+To try the app without a treadmill, turn on **Simulated treadmill** and change the speed with the ↑ and ↓ keys.
 
-- Ob iskanju steze dovoli **Naprave v bližini / Bluetooth**.
-- Na Androidu 11 ali starejšem mora biti za iskanje Bluetooth naprav vklopljena **lokacija** (zahteva Androida, aplikacija lokacije ne uporablja).
-- Steza ne sme biti hkrati povezana z drugo aplikacijo (npr. Domyos E-Connected ali QZ).
+### If the video and the route do not match
 
-## Posodobitve
+- If the video has an intro, enter its length in **More route options → Video start offset**.
+- For a precise match, use **Sync video with GPS**. Find a recognisable place in the video, find the same place on the map and link them. A few points along the route are enough.
 
-**Samo stran (HTML), brez nove namestitve:** novi `trakorama.html` kopiraj na USB ključek ali v mapo na TV. V aplikaciji na dnu nastavitev v razdelku **Aplikacija za Android** klikni **Naloži novo različico strani (HTML)** in izberi datoteko. Stran se takoj znova naloži; nastavitve, poti in zgodovina ostanejo. Z gumbom **Vrni vgrajeno različico** se vrneš na stran, ki je v APK-ju.
+## Controls during a run
 
-**Cela aplikacija (APK):** ko spremeniš `trakorama.html` ali Androidov del, ga na GitHubu zamenjaš (**Add file → Upload files**) in potrdiš. Gradnja steče sama. Novo različico namestiš čez staro po istem postopku; podatki ostanejo. Ob novi različici APK ima prednost vgrajena stran (prej naložena se pozabi, ker je vgrajena verjetno novejša).
+| Action | TV remote | Keyboard |
+|---|---|---|
+| Pause (slows down gradually) | OK | Enter |
+| Speed −0.1 / +0.1 | ◀ / ▶ | `,` / `.` |
+| Move to the on-screen buttons | ▲ | ↑ |
+| Finish | Back twice | Esc |
+| Shift the video by 1 second | – | `[` / `]` |
+| Larger or smaller display | – | `+` / `-` |
+| Fullscreen | – | `F` |
 
-## Dobro je vedeti
+After a pause, continue with the Start key on the console.
 
-- Jezik (angleščina ali slovenščina) izbereš zgoraj desno v nastavitvah; privzeta je angleščina, privzet je temni način.
-- Aplikacija ima svoje shranjevanje, ločeno od brskalnika. Zgodovino preneseš z **Varnostna kopija → Shrani varnostno kopijo** (v brskalniku) in **Obnovi iz kopije** (v aplikaciji).
-- Izvoz TCX in varnostna kopija se v aplikaciji shranita v **Prenosi/Trakorama**; z gumbom **Deli** datoteko pošlješ npr. v Strava ali Garmin Connect, s **Shrani kot** pa na USB ključek.
-- Zemljevid deluje s ploščicami OpenStreetMap (potrebna je internetna povezava).
-- Slovenski glas je odvisen od govornega mehanizma na TV; če slovenščine nima, govori v privzetem jeziku.
-- Aplikacija si zapomni izbrani video (samo naslov datoteke, video se ne kopira). Shranjena pot se naloži v celoti, dokler video ostane na istem mestu in je USB ključek vtaknjen; sicer te vpraša, da ga izbereš znova.
-- Če ob izbiri videa namesto sistemskega izbirnika vidiš preprost seznam map, je to vgrajeni izbirnik aplikacije (na nekaterih TV sistemskega ni).
-- Podpisni ključ je v repozitoriju. Za osebno uporabo je to v redu; kdor bi imel tvoj repozitorij, bi lahko zgradil aplikacijo, ki se namesti čez tvojo.
+After the finish, the incline goes to 0 % and the belt slows to walking speed for the cool-down (3 minutes at 3 km/h by default). Press OK to end it early. You can change or turn off the cool-down in **Settings → Treadmill**.
 
-Licenca: GPL-3.0 (protokol steze je povzet po projektu qdomyos-zwift).
+## Safety
+
+- The app changes the speed and incline of a moving treadmill. **Always use the safety key** and stay within reach of the console.
+- The **Stop key on the console** always works, whatever the app is doing.
+- If the connection is lost, the app cannot stop the belt. Use the Stop key on the console.
+- Set **Maximum treadmill incline** to what your treadmill supports.
+- Try new features at a low speed first.
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| The treadmill is not found | Close other apps connected to it (E-Connected, Kinomap, QZ). On Android 11 or older, turn on location, which Android requires for Bluetooth scanning. |
+| The console shows calories instead of kilometres | Change **Settings → Treadmill → Kilometres and calories on the treadmill console**. |
+| The incline changes too often | Set **Incline responsiveness** to **calm**. |
+| The map shows only the route line | Map tiles need an internet connection. In a page opened as a local file, OpenStreetMap tiles are not available. |
+| The saved route asks for the video again | The app remembers where the video is and does not copy it. Reconnect the USB drive or choose the file again. |
+| There is no voice in your language | Voices come from the system. Install one in the text-to-speech settings of the device. |
+
+## Your data
+
+Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles contacts the map provider, which can see the area being shown.
+
+Use **Save backup** and **Restore from backup** in the settings to move everything, including all profiles, to another device. On Android, backups and TCX files are saved in **Downloads/Trakorama**. Video files are not part of the backup.
+
+## Building from source
+
+The whole app is one file, `trakorama.html`. The Android project wraps it in a WebView and adds Bluetooth, speech and local video playback.
+
+GitHub Actions builds the APK on every push to `main` or `master` and publishes it as the `latest` release. To build it locally, use JDK 17, Gradle 8.9 and the Android SDK:
+
+```sh
+mkdir -p app/src/main/assets/www
+cp trakorama.html app/src/main/assets/www/index.html
+gradle :app:assembleRelease
+```
+
+| Path | Purpose |
+|---|---|
+| `trakorama.html` | The app |
+| `app/src/main/assets/www/android-bridge.js` | Connects the page to Android features |
+| `app/src/main/java/si/domyostrail/app/` | Android code: main screen, Bluetooth, speech, video server |
+| `.github/workflows/build-apk.yml` | Automatic build |
+
+The project was previously called Domyos Trail, so the package name is still `si.domyostrail.app`.
+
+## Credits and licence
+
+The Domyos treadmill protocol is based on the work of the [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) project. Map data © OpenStreetMap contributors.
+
+Licensed under GPL-3.0.
+
+Trakorama is an independent project. It is not affiliated with Decathlon, Domyos or any other company mentioned here.

@@ -2176,7 +2176,8 @@ class SimLink {
   requestSpeed(v) { this.setSpeed(v); }
   clearSpeed() {}
   emit() {
-    this.dist += this.speed / 3600 * 0.5; this.kcal += this.speed * 0.02;
+    const now = performance.now(), dt = Math.min((now - (this.at ?? now)) / 1000, 2); this.at = now;   // dejanski čas: emit pride tudi ob vsakem ukazu za hitrost
+    this.dist += this.speed / 3600 * dt; this.kcal += this.speed / 3600 * dt * (SPORT.bike ? 22 : 75);          // približno 75 kcal/km teka, 22 kcal/km kolesa
     this.onStatus({ speedKmh: this.speed, inclinePct: this.incline, kcal: this.kcal, distanceKm: this.dist,
                     cadence: SPORT.bike && this.speed > 0 ? Math.round(60 + this.speed) : 0, power: SPORT.bike && this.speed > 0 ? Math.round(this.speed * 7 + this.incline * 25) : 0,
                     heartRate: this.speed > 0 ? 100 + Math.round(this.speed * 4) : 0, fanLevel: 0, button: 0 });
@@ -4254,10 +4255,46 @@ function ghostLabel(id, name, gap, color, size) {
   l = { key, cv, w, h }; LBL.set(id, l); return l;
 }
 
+/** Mesta duhcev na širini poti: spredaj štirje, v vrzelih za njimi trije (x od −1 do 1, back = druga vrsta). Vrstni red je vrstni red zasedanja. */
+const SLOTS = [{ x: -0.3 }, { x: 0.35 }, { x: 0, back: 1 }, { x: -0.95 }, { x: 1 }, { x: -0.62, back: 1 }, { x: 0.68, back: 1 }];
+/** Vsak duhec svoje mesto obdrži, dokler je viden; bližji sodi v prednjo vrsto. list: [{k, gap}], slot: Map ključ → mesto. */
+function assignSlots(list, slot) {
+  const vis = new Set(list.map((o) => o.k)); for (const k of [...slot.keys()]) if (!vis.has(k)) slot.delete(k);
+  for (const o of [...list].sort((a, b) => a.gap - b.gap)) if (!slot.has(o.k)) { const used = new Set(slot.values()), i = SLOTS.findIndex((_, n) => !used.has(n)); slot.set(o.k, i < 0 ? 0 : i); }
+  for (const a of list) for (const b of list) {                          // zadnji je precej bližje kot sprednji: zamenjata mesti
+    const ia = slot.get(a.k), ib = slot.get(b.k);
+    if (SLOTS[ia].back && !SLOTS[ib].back && a.gap < b.gap - 2) { slot.set(a.k, ib); slot.set(b.k, ia); }
+  }
+}
+/** Prosti del slike med levo kartico in zemljevidom (v px), da duhci niso pod njima. */
+function ghostArea(W) {
+  let L = 0, R = W;
+  for (const id of ['leftCol', 'board', 'mapBox', 'map']) {
+    const e = $(id); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width < 20 || r.height < 20 || r.width > W * 0.5) continue;
+    if (r.left + r.width / 2 < W / 2) L = Math.max(L, r.right); else R = Math.min(R, r.left);
+  }
+  return R - L > W * 0.3 ? [L + 8, R - 8] : [4, W - 4];
+}
+/** Spodnji rob obvestil na sredini (px); imena duhcev ostanejo pod njim. */
+function hintsBottom() {
+  let b = 0; for (const e of $('hints').children) if (e.textContent) { const r = e.getBoundingClientRect(); if (r.height > 4) b = Math.max(b, r.bottom); }
+  return b;
+}
+/** Mesto za ime: nad glavo, sicer višje; če je zgoraj obvestilo, najbližje prosto mesto vstran. */
+function placeLabel(q, put, area, top) {
+  const w = q.l.w, h = q.l.h, y0 = Math.max(q.y, top);
+  const hit = (x, y) => put.find((r) => x < r.x + r.l.w + 4 && r.x < x + w + 4 && y < r.y + r.l.h + 3 && r.y < y + h + 3);
+  for (let i = 0; i <= 24; i++) {
+    const x = q.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * w * 0.25; if (i && (x < area.l || x + w > area.r)) continue;
+    let y = y0; for (let n = 0, r; n < 12 && (r = hit(x, y)); n++) y = r.y - h - 3.01;
+    if (y >= top && !hit(x, y)) { q.x = x; q.y = y; return; }
+  }
+  q.y = y0;
+}
 function startGhosts() {
   stopGhosts();
   const cv = $('ghosts'), g = cv.getContext('2d');
-  let lastTs = 0;
+  let lastTs = 0, area = null, areaAt = 0, topAt = -1e9; const slot = new Map(), pos = new Map();
   const frame = (ts) => {
     state.ghostRaf = requestAnimationFrame(frame);
     if (ts - lastTs < 31) return; const step = Math.min(ts - lastTs, 200) / 1500; lastTs = ts;                        // največ ~30 sličic/s: manj dela za TV
@@ -4279,24 +4316,32 @@ function startGhosts() {
     if (!list.length) { if (!cv._empty) { g.clearRect(0, 0, W, H); cv._empty = true; } return; }   // nič za risati: platno pustimo pri miru
     g.clearRect(0, 0, W, H); cv._empty = false;
     const f = W / 2;                                                   // goriščna razdalja za vidni kot ~90° (športne kamere)
+    if (!area || ts - areaAt > 1000 || area.W !== W) { const [l, r] = ghostArea(W); area = { l, r, W, top: area ? area.top : 0 }; areaAt = ts; }
+    if (ts - topAt > 200) { const b = hintsBottom(); area.top = b ? b + 6 : 0; topAt = ts; }
+    assignSlots(list.map((o) => ({ k: o.key ?? o.name, gap: o.gap })), slot); for (const k of [...pos.keys()]) if (!slot.has(k)) pos.delete(k);
     const labels = [];
-    list.sort((a, b) => b.gap - a.gap).forEach((o, i) => {            // najdaljši najprej (zadaj), bližnji čez njih; več tekmecev razporedimo vodoravno
+    list.sort((a, b) => b.gap - a.gap).forEach((o) => {               // najdaljši najprej (zadaj), bližnji čez njih
       const ak = o.key ?? o.name, prevA = angs[ak] ?? (o.ang || 0), a = prevA + ((o.ang || 0) - prevA) * 0.08;    // gladko sledi ovinku
       angs[ak] = a;
-      const lane = [0, -1, 1, -2, 2, -3, 3][i % 7], ca = Math.min(Math.max(a, -0.95), 0.95);
-      let x = W / 2 + Math.tan(ca) * f + lane * W * 0.1 * (0.4 + 2 * o.view.h);
+      const sl = SLOTS[slot.get(ak)], ca = Math.min(Math.max(a, -0.95), 0.95);
+      const q = pos.get(ak) || { x: sl.x, b: sl.back || 0 }, ease = Math.min(step * 3, 1);         // zamenjava mesta je gladka
+      q.x += (sl.x - q.x) * ease; q.b += ((sl.back || 0) - q.b) * ease; pos.set(ak, q);
+      const h = o.view.h * H * (1 - 0.08 * q.b), feet = o.view.feet * H - 0.035 * H * q.b;
+      let x = W / 2 + Math.tan(ca) * f + q.x * Math.min(W * 0.13, H * 0.24) * (0.5 + 0.5 * o.view.h / 0.26);   // širina poti; v daljavi ožja
       let alpha = o.view.alpha * (Math.abs(a) > 0.8 ? Math.max(0, 1 - (Math.abs(a) - 0.8) / 0.4) : 1);   // za ovinkom zbledi
-      if (o.view.pass) { x += (lane >= 0 ? 1 : -1) * W * 0.42 * o.view.pass; }               // prehitevanje: umakne se na stran
+      if (o.view.pass) { x += (q.x >= 0 ? 1 : -1) * W * 0.16 * o.view.pass; }               // prehitevanje: umakne se na stran
       if (alpha <= 0.02) return;
-      const h = o.view.h * H, feet = o.view.feet * H;
+      x = Math.min(Math.max(x, area.l + h * 0.22), area.r - h * 0.22);                         // ne pod kartico ali zemljevid
       ghostFigure(g, x, feet, h, o.dist / (SPORT.bike ? 6 : 2.4) * Math.PI * 2, alpha, o.color, o.fem);
       const l = ghostLabel(ak, o.name, o.gap >= 0 ? fmtGap(o.gap) : '', o.color, Math.round(Math.max(12, Math.min(18, H * 0.021))));
-      labels.push({ l, x: Math.min(Math.max(x - l.w / 2, 4), W - l.w - 4), y: feet - h * 1.05 - l.h, a: Math.min(1, alpha + 0.35) });
+      labels.push({ l, x: Math.min(Math.max(x - l.w / 2, area.l), area.r - l.w), y: feet - h * 1.05 - l.h, a: Math.min(1, alpha + 0.35),
+                    head: { x: x - h * 0.1, y: feet - h * 1.03, l: { w: h * 0.2, h: h * 0.24 } } });
     });
-    const put = [];                                                    // imena nad vsemi postavami; če bi se prekrila, gre oddaljenejše višje
+    const put = labels.map((q) => q.head);                                                    // imena nad vsemi postavami; če bi se prekrila, gre oddaljenejše višje
     for (const q of labels.reverse()) {
-      for (let moved = true, n = 0; moved && n < 12; n++) { moved = false; for (const r of put) if (q.x < r.x + r.l.w + 4 && r.x < q.x + q.l.w + 4 && q.y < r.y + r.l.h + 3 && r.y < q.y + q.l.h + 3) { q.y = r.y - q.l.h - 3; moved = true; } }
-      put.push(q); g.globalAlpha = q.a; g.drawImage(q.l.cv, Math.round(q.x), Math.round(q.y)); g.globalAlpha = 1;
+      placeLabel(q, put, area, area.top);
+      put.push(q); g.globalAlpha = q.a;                          // tudi glave: ime oddaljenega ne sme prekriti glave bližjega
+      g.drawImage(q.l.cv, Math.round(q.x), Math.round(q.y)); g.globalAlpha = 1;
     }
   };
   state.ghostRaf = requestAnimationFrame(frame);
