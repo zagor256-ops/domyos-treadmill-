@@ -52,6 +52,18 @@ You can also download `trakorama.apk` from [the latest release](../../releases/l
 
 To update, install the new APK over the old one. Your routes and history are kept.
 
+### Android tablet or phone
+
+The same APK runs on tablets and phones with Android 6.0 or newer (not yet tested on a real tablet).
+
+1. On the device, download `trakorama.apk` from [the latest release](../../releases/latest).
+2. Open the file and allow installation from unknown sources.
+3. When you first connect, allow Bluetooth. On Android 11 or older, also allow location access and turn location on, because Android needs it to find Bluetooth devices.
+
+Use the device in landscape. Close Trakorama on any other device first, because the treadmill usually accepts only one connection. On older devices, update **Android System WebView** in Google Play.
+
+Routes and history are not synced between devices. Use the backup to move your history and settings, then load the video and track again.
+
 ### Computer
 
 Download [`trakorama.html`](trakorama.html) and open it in Chrome or Edge. Nothing needs to be installed.
