@@ -458,6 +458,8 @@
     </div>
     <div class="row" id="sceneRow"><button id="sceneBtn"><svg class="i" aria-hidden="true"><use href="#i-mtn"/></svg> Brez videa: narisana pokrajina</button><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
       <small class="muted ht">Namesto videa aplikacija iz GPX nariše cesto z ovinki in klanci. Okolica je izmišljena. Naklon, zemljevid in tekmeci delujejo kot pri videu.</small></div>
+    <div class="row" id="envRow" hidden><button id="envBtn"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg> Prenesi pravo okolico</button><button id="terBtn" hidden><svg class="i" aria-hidden="true"><use href="#i-mtn"/></svg> Dodaj prave hribe</button><span class="muted" id="envInfo"></span><button type="button" class="qb" title="Pomoč" aria-label="Pomoč"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg></button>
+      <small class="muted ht">Gozd, voda, polja, hiše in podlaga po zemljevidu OpenStreetMap, hribi iz javnih podatkov o višinah. Prenese se enkrat in shrani k poti, zato pozneje deluje brez interneta. Območje poti se pri tem pošlje javnima strežnikoma (Overpass, Terrain Tiles).</small></div>
     <div id="routeCard" hidden>
       <div class="rc-top">
         <div class="rc-media"><img id="rcThumb" alt=""><div id="rcNoVid" class="rc-ph"><svg class="i" aria-hidden="true"><use href="#i-video"/></svg><span>ni videa</span></div><span id="rcDur" class="badge" hidden></span></div>
@@ -2200,7 +2202,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ic = (n, c = '') => `<svg class="i${c ? ' ' + c : ''}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const fx = (x, d = 1) => { const t = (isFinite(x) ? x : 0).toFixed(d); return EN ? t : t.replace('.', ','); };           // slovenska decimalna vejica
-const STATIC_EN = {"Video in GPX pot, sinhronizirana s hitrostjo tekaške steze (Domyos T540C ali steza s standardom FTMS). Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.": "Route video and GPX track, synced to the speed of your treadmill (Domyos T540C or any FTMS treadmill). Start the belt with the Start key on the console; the app reads the speed and sets the incline.","Svetli način": "Light mode","izklopljeno = temni": "off = dark","TV način": "TV mode","večji prikaz, daljinec": "larger display, remote control","Jezik": "Language","Pot in video": "Route and video","obvezno": "required","GPX pot": "GPX route","izberi datoteko (mp4)": "choose a file (mp4)","izberi datoteko .gpx": "choose a .gpx file","ni videa": "no video","Začetni zamik videa (s)": "Video start offset (s)","Čas v videu, kjer se začne pot (preskoči uvodne napise). Med tekom ga popraviš s tipkama [ in ] za ±1 s.": "Time in the video where the route starts (skips intro titles). During the run, adjust it with the [ and ] keys by ±1 s.","Uporabi čase iz GPX": "Use GPX timestamps","video sledi ritmu, s katerim je bila pot posneta, namesto enakomerne hitrosti": "the video follows the pace at which the route was recorded instead of a constant speed","Shranjene poti": "Saved routes","Steza in naprave": "Treadmill and devices","Simulirana steza": "Simulated treadmill","brez naprave; hitrost s tipkama ↑ ↓": "no device; change speed with ↑ ↓","Poišči in poveži stezo": "Find and connect treadmill","Izberi drugo napravo": "Choose another device","Prikaži vse Bluetooth naprave": "Show all Bluetooth devices","če se steza ne pokaže na seznamu": "if the treadmill does not appear in the list","Največji naklon za stezo": "Maximum treadmill incline","Poveži merilnik utripa": "Connect heart rate monitor","neobvezno · pas ali zapestnica z oddajo utripa prek Bluetooth": "optional · chest strap or band that broadcasts heart rate over Bluetooth","Nastavitve steze": "Treadmill settings","Tvoja teža (kg)": "Your weight (kg)","za oceno moči": "for the power estimate","Ravna pot = naklon (%)": "Flat route = incline (%)","Običajno 1 %: nadomesti zračni upor, ki ga na stezi ni. Klanci s poti se prištejejo temu naklonu.": "Usually 1 %: it replaces the air resistance missing on a treadmill. Route gradients are added to this incline.","Upočasnitev ob ustavljanju (km/h na s)": "Slow-down rate when stopping (km/h per s)","Gumb »Pavza« (ali OK na daljincu) ustavlja postopoma s to hitrostjo; drugi pritisk ustavi takoj. Nadaljuješ s tipko Start na konzoli. Tipka Stop na konzoli vedno deluje takoj.": "The Pause button (or OK on the remote) slows down at this rate; a second press stops immediately. Resume with the Start key on the console. The console Stop key always works immediately.","Program in cilj": "Program and goal","neobvezno": "optional","Zapis programa": "Program syntax","Vsaka vrstica: trajanje (2:00, 5min, 90s, 400m, 1km), hitrost (12 ali tempo 5:00/km) in ime. Ponovitve: 6x(…; …). Hitrosti prilagodi sebi!": "Each line: duration (2:00, 5min, 90s, 400m, 1km), speed (12 or pace 5:00/km) and a name. Repeats: 6x(…; …). Adjust the speeds to yourself!","Program sam nastavlja hitrost steze": "The program sets the treadmill speed","previdno in počasi; če hitrost spremeniš na konzoli, program do naslednjega odseka miruje": "gently and gradually; if you change the speed on the console, the program pauses until the next segment","Največja hitrost programa (km/h)": "Maximum program speed (km/h)","Glasovna navodila programa in cilja": "Voice guidance for program and goal","odsek, odštevanje, cilj dosežen": "segment, countdown, goal reached","Cilj": "Goal","brez cilja": "no goal","razdalja (km)": "distance (km)","čas (min)": "time (min)","ciljni čas": "target time","Pri cilju z razdaljo lahko vpišeš še ciljni čas: med tekom vidiš, koliko si pred ali za načrtom. Steza se ob cilju ne ustavi sama.": "With a distance goal you can also enter a target time: during the run you see how far ahead of or behind plan you are. The treadmill does not stop by itself at the goal.","Virtualni tekmeci": "Virtual opponents","neobvezno · največ 20": "optional · max 20","8 tekačev": "8 runners","10 tekačev": "10 runners","15 tekačev": "15 runners","20 tekačev": "20 runners","Tekač z enakomernim tempom": "Runner at a steady pace","Dodaj tekača": "Add runner","Naključni tekmeci": "Random opponents","1 tekač": "1 runner","2 tekača": "2 runners","3 tekači": "3 runners","4 tekači": "4 runners","5 tekačev": "5 runners","tempo od": "pace from","do": "to","Dodaj naključne": "Add random","Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.": "Each gets a random name and a pace within the chosen range; during the run it varies slightly (speeds up, eases off) like a real runner.","Duh prejšnje vadbe": "Ghost of a previous workout","Dodaj duha": "Add ghost","Moj najboljši čas na poti": "My best time on this route","Na startu": "On the start line","Odstrani vse": "Remove all","Tekmeci na vzponih upočasnijo": "Opponents slow down on climbs","nastavljeni tempo velja za ravnino": "the set pace applies to flat ground","Duhci tekmecev na videu": "Opponent ghosts on the video","figure v barvah tekmecev, ko je tekmec v bližini": "figures in the opponents' colours when an opponent is close","Med tekom": "During the run","namigi · glas": "hints · voice","Obvestila na zaslonu": "On-screen hints","hrib ali spust čez 50 m, zavoji, tekmec 20 m pred/za mano, prehitevanje": "climb or descent in 50 m, turns, opponent 20 m ahead/behind, overtaking","Glasovni klic po vsakem kilometru": "Voice call after every kilometer","čas, utrip, mesto; deluje tudi brez drugih namigov": "time, heart rate, position; works even without other hints","Glasovna obvestila": "Voice announcements","govor brskalnika; slovenski glas je odvisen od sistema": "browser speech; the available voice depends on the system","Vir ploščic zemljevida": "Map tile source","Prazno = OpenStreetMap. Ta ploščice dovoli samo, ko je aplikacija odprta prek strežnika (http:// ali https://), ker zahteva glavo Referer, ki je brskalnik pri datoteki (file://) ne pošlje. Lasten vir: naslov z {z}, {x} in {y}, npr. od MapTiler ali Thunderforest z brezplačnim ključem, recimo https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=TVOJ_KLJUČ": "Empty = OpenStreetMap. It only serves tiles when the app is opened via a server (http:// or https://), because it requires a Referer header that the browser does not send for a file (file://). Custom source: an address with {z}, {x} and {y}, e.g. from MapTiler or Thunderforest with a free key, such as https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=YOUR_KEY","Ob koncu poti se steza samodejno postopoma ustavi in vadba se konča.": "At the end of the route the treadmill slows down and stops automatically and the workout ends.","Velikost prikaza": "Display size","med tekom": "during the run","Spreminjaš lahko tudi med tekom (gumba »Prikaz −/+«, tipki − in +). Zemljevid 0 % = skrit.": "You can also change it during the run (Display −/+ buttons, − and + keys). Map 0 % = hidden.","Številke (hitrost, tempo, razdalja …)": "Numbers (speed, pace, distance …)","Zemljevid": "Map","Namigi, obvestila in program": "Hints, messages and program","Lestvica tekmecev": "Opponent leaderboard","Profil poti": "Route profile","Začni": "Start","Zgodovina vadb": "Workout history","Izvozi vse (JSON)": "Export all (JSON)", "Varnostna kopija": "Backup", "Video in pot, usklajena s tvojo tekaško stezo. Trak zaženeš s tipko Start na konzoli.": "Route video synced to your treadmill. Start the belt with the Start key on the console.", "Nastavitve": "Settings", "Nazaj": "Back", "Več možnosti poti": "More route options", "Aplikacija": "App", "Steza": "Treadmill", "Steza sledi hitrosti posnetka": "Treadmill follows the recorded speed", "hitrost steze se spreminja kot pri osebi, ki je posnela pot (v klanec počasneje, po ravnem hitreje)": "the treadmill speed changes like the person who recorded the route (slower uphill, faster on the flat)", "Hitrost glede na posnetek (%)": "Speed relative to the recording (%)", "Največja hitrost (km/h)": "Maximum speed (km/h)", "Hitrost steze nikoli ne preseže te meje. Če hitrost spremeniš sam (gumba ali konzola), sledenje za nekaj časa počaka. Pri programu s samodejno hitrostjo ima program prednost.": "The treadmill speed never exceeds this limit. If you change the speed yourself (buttons or console), following pauses for a while. A program with automatic speed takes priority.", "Ni GPX?": "No GPX?", "Samo video": "Video only", "Za video brez datoteke GPX vpiši dolžino poti. Video teče sorazmerno s tvojo hitrostjo, brez naklona in zemljevida. Pot se shrani kot običajno.": "For a video without a GPX file, enter the route length. The video plays in proportion to your speed, without incline or map. The route is saved as usual.", "Rekordi in statistika": "Records and statistics", "Kilometri po tednih": "Kilometers per week", "Osebni rekordi": "Personal records", "Najboljši časi po poteh": "Best times per route", "vadbe · poti · nastavitve": "workouts · routes · settings", "Kopija vsebuje vadbe, shranjene poti (GPX) in nastavitve, ne pa videov. Z obnovo jih preneseš na drugo napravo ali v aplikacijo; obstoječe vadbe ostanejo.": "The backup contains workouts, saved routes (GPX) and settings, but not videos. Restore it to move them to another device or into the app; existing workouts are kept.", "Shrani varnostno kopijo": "Save backup", "Obnovi iz kopije": "Restore from backup","Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek": "Requires Chrome or Edge. Open the file directly or via",". Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.": ". On first connection, choose the treadmill in the Bluetooth device list.","❚❚ PAVZA": "❚❚ PAUSE","Hitrost −0,1": "Speed −0.1","Hitrost +0,1": "Speed +0.1","Celozaslonski": "Fullscreen","Prikaz −": "Display −","Prikaz +": "Display +","Končaj": "Finish","Zapreti aplikacijo?": "Close the app?","Shranjene nastavitve in zgodovina ostanejo.": "Saved settings and history are kept.","Ostani": "Stay","Zapri aplikacijo": "Close app","Potrdi": "OK","Prekliči": "Cancel","Povzetek vadbe": "Workout summary","Prenesi TCX (Strava, Garmin)": "Download TCX (Strava, Garmin)","Zapri": "Close","Aplikacija za Android": "Android app", "Nadaljuj zadnjo pot": "Continue last route", "Naloži": "Load","Naloži novo različico strani (HTML)": "Load a new page version (HTML)","Vrni vgrajeno različico": "Restore built-in version","Novo različico trakorama.html izbereš z USB ključka ali iz mape na TV. Nastavitve, poti in zgodovina ostanejo.": "Choose a new trakorama.html from a USB stick or a folder on the TV. Settings, routes and history are kept.","Pomoč": "Help", "Brez videa: narisana pokrajina": "No video: drawn scenery", "Namesto videa aplikacija iz GPX nariše cesto z ovinki in klanci. Okolica je izmišljena. Naklon, zemljevid in tekmeci delujejo kot pri videu.": "Instead of a video, the app draws a road with the bends and climbs from the GPX. The surroundings are made up. Incline, map and opponents work as with a video.", "Kalorije": "Calories", "Spol": "Gender", "moški": "male", "ženska": "female", "za postavo tvojega duhca na videu": "for the figure of your ghost on the video", "Število krogov": "Number of laps", "Vsak profil ima svoje nastavitve, tekmece, rekorde in zgodovino. Poti, naprave in jezik so skupni.": "Each profile has its own settings, opponents, records and history. Routes, devices and language are shared.", "Preimenuj": "Rename", "Dodaj profil": "Add profile", "Izbriši profil": "Delete profile", "Profil": "Profile", "Tvoja višina (cm)": "Your height (cm)", "za oceno korakov": "for the step estimate", "Ohlajanje po cilju": "Cool-down after the finish", "brez": "none", "hitrost (km/h)": "speed (km/h)", "Po cilju gre naklon na 0 %, steza počasi upočasni do te hitrosti in se po izteku časa ustavi. Prekineš z OK, »Končaj« ali tipko Stop na konzoli. Hitrosti nikoli ne poveča.": "After the finish the incline goes to 0 %, the treadmill gently slows to this speed and stops when the time is up. Interrupt it with OK, Finish or the Stop key on the console. It never speeds up.", "Po moji meri": "Matched to me", "Tekmeci moje hitrosti": "Opponents at my speed", "Razporedi se jih toliko, kolikor je izbranih pri naključnih, nekaj malo počasnejših in nekaj malo hitrejših od tebe. Ob vsakem začetku se prilagodijo povprečju tvojih zadnjih petih vadb.": "Adds as many as selected for random opponents, some slightly slower and some slightly faster than you. At every start they adapt to the average of your last five workouts.", "Prikaži diagnostiko steze med tekom": "Show treadmill diagnostics during the run", "Kilometri in kalorije na konzoli steze": "Kilometres and calories on the treadmill console", "zamenjana polja (T540C)": "swapped fields (T540C)", "običajna polja": "standard fields", "Če konzola pri KM kaže kalorije, izberi drugo možnost. Številke v aplikaciji se ne spremenijo.": "If the console shows calories at KM, choose the other option. The numbers in the app do not change.","Trakorama · avtor: Primož Škarget": "Trakorama · author: Primož Škarget","Naprava": "Device","tekalna steza": "treadmill","kolo (pametni trenažer)": "bike (smart trainer)","Težavnost klancev (%)": "Climb difficulty (%)","kot pri drugih aplikacijah: 50 % = klanec se zdi pol tako strm, 100 % = resnični naklon; spusti olajšajo vožnjo": "as in other apps: 50 % = a climb feels half as steep, 100 % = the real gradient; descents make riding easier","Enote": "Units","metrične (km, km/h, m)": "metric (km, km/h, m)","imperialne (mi, mph, ft)": "imperial (mi, mph, ft)","Postavitev številk": "Number layout","zgoraj in levo": "top and left","spodaj (klasično)": "bottom (classic)","Zgoraj: hitrost, razdalja, čas in napredek na sredini zgoraj; ostali podatki in lestvica levo; spodaj le profil.": "Top: speed, distance, time and progress at the top centre; other data and the leaderboard on the left; only the profile at the bottom.","Najvišji utrip": "Maximum heart rate","za cone utripa med tekom": "for heart rate zones during the run","Hitrost": "Speed","Tempo": "Pace","Razdalja": "Distance","Do cilja": "To go","Čas": "Time","Naklon": "Incline","Utrip": "Heart rate","Moč": "Power","Polja med tekom": "Fields during the run","Izberi, katere številke so spodaj na zaslonu. Manj polj = manj zakritega videa.": "Choose which numbers are shown at the bottom of the screen. Fewer fields = less of the video covered.","Zvok videa": "Video sound","izklopljeno = video teče brez zvoka": "off = the video plays without sound","Odzivnost naklona": "Incline responsiveness","mirna": "calm","običajna": "normal","hitra": "fast","Običajna: naklon iz 150 m poti, spremembe od 1 %, največ en premik na 10 s. Mirna še manj obremeni motor, hitra natančneje sledi kratkim klancem (kot prej), a motor dela precej več, posebej pri GPX iz ure ali telefona.": "Normal: incline from 150 m of route, changes from 1 %, at most one move per 10 s. Calm puts even less load on the motor; fast follows short climbs more closely (as before), but the motor works much more, especially with GPX from a watch or phone.","−0,2 s": "−0.2 s","+0,2 s": "+0.2 s","Uskladi video z GPS": "Sync video with GPS","Pot": "Route","Poveži": "Link","Predvajaj": "Play","Odstrani vse točke": "Remove all points","Izvozi usklajen GPX": "Export synced GPX","Poišči v videu prepoznavno mesto (most, križišče, vrh klanca), nato pomakni oranžno piko na isto mesto na zemljevidu ali profilu in pritisni »Poveži«. Pika sama sledi videu po trenutni uskladitvi, zato je treba popraviti le razliko. Že 3–5 točk zadošča; med njimi se video enakomerno raztegne. Točka blizu starta popravi začetni zamik, točka na cilju pa konec (npr. pred odjavnimi napisi).": "Find a recognisable spot in the video (a bridge, a junction, the top of a climb), then move the orange dot to the same place on the map or profile and press \"Link\". The dot follows the video using the current sync, so you only correct the difference. 3–5 points are enough; between them the video is stretched evenly. A point near the start sets the start offset, a point at the finish sets the end (e.g. before the closing credits).","10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje": "10:00 8 Warm-up; 6x(2:00 12 Fast; 1:00 8 Easy); 5:00 7 Cool-down","npr. 30:00": "e.g. 30:00","Ime (npr. Ana)": "Name (e.g. Anna)","tempo m:ss /km ali km/h": "pace m:ss /km or km/h","Število naključnih tekmecev": "Number of random opponents","samodejno (OpenStreetMap)": "automatic (OpenStreetMap)","tipka OK / Enter": "OK / Enter key","tipka ,": ", key","tipka .": ". key","tipka F": "F key","tipka −": "− key","tipka +": "+ key"};
+const STATIC_EN = {"Video in GPX pot, sinhronizirana s hitrostjo tekaške steze (Domyos T540C ali steza s standardom FTMS). Trak zaženeš s tipko Start na konzoli; aplikacija bere hitrost in nastavlja naklon.": "Route video and GPX track, synced to the speed of your treadmill (Domyos T540C or any FTMS treadmill). Start the belt with the Start key on the console; the app reads the speed and sets the incline.","Svetli način": "Light mode","izklopljeno = temni": "off = dark","TV način": "TV mode","večji prikaz, daljinec": "larger display, remote control","Jezik": "Language","Pot in video": "Route and video","obvezno": "required","GPX pot": "GPX route","izberi datoteko (mp4)": "choose a file (mp4)","izberi datoteko .gpx": "choose a .gpx file","ni videa": "no video","Začetni zamik videa (s)": "Video start offset (s)","Čas v videu, kjer se začne pot (preskoči uvodne napise). Med tekom ga popraviš s tipkama [ in ] za ±1 s.": "Time in the video where the route starts (skips intro titles). During the run, adjust it with the [ and ] keys by ±1 s.","Uporabi čase iz GPX": "Use GPX timestamps","video sledi ritmu, s katerim je bila pot posneta, namesto enakomerne hitrosti": "the video follows the pace at which the route was recorded instead of a constant speed","Shranjene poti": "Saved routes","Steza in naprave": "Treadmill and devices","Simulirana steza": "Simulated treadmill","brez naprave; hitrost s tipkama ↑ ↓": "no device; change speed with ↑ ↓","Poišči in poveži stezo": "Find and connect treadmill","Izberi drugo napravo": "Choose another device","Prikaži vse Bluetooth naprave": "Show all Bluetooth devices","če se steza ne pokaže na seznamu": "if the treadmill does not appear in the list","Največji naklon za stezo": "Maximum treadmill incline","Poveži merilnik utripa": "Connect heart rate monitor","neobvezno · pas ali zapestnica z oddajo utripa prek Bluetooth": "optional · chest strap or band that broadcasts heart rate over Bluetooth","Nastavitve steze": "Treadmill settings","Tvoja teža (kg)": "Your weight (kg)","za oceno moči": "for the power estimate","Ravna pot = naklon (%)": "Flat route = incline (%)","Običajno 1 %: nadomesti zračni upor, ki ga na stezi ni. Klanci s poti se prištejejo temu naklonu.": "Usually 1 %: it replaces the air resistance missing on a treadmill. Route gradients are added to this incline.","Upočasnitev ob ustavljanju (km/h na s)": "Slow-down rate when stopping (km/h per s)","Gumb »Pavza« (ali OK na daljincu) ustavlja postopoma s to hitrostjo; drugi pritisk ustavi takoj. Nadaljuješ s tipko Start na konzoli. Tipka Stop na konzoli vedno deluje takoj.": "The Pause button (or OK on the remote) slows down at this rate; a second press stops immediately. Resume with the Start key on the console. The console Stop key always works immediately.","Program in cilj": "Program and goal","neobvezno": "optional","Zapis programa": "Program syntax","Vsaka vrstica: trajanje (2:00, 5min, 90s, 400m, 1km), hitrost (12 ali tempo 5:00/km) in ime. Ponovitve: 6x(…; …). Hitrosti prilagodi sebi!": "Each line: duration (2:00, 5min, 90s, 400m, 1km), speed (12 or pace 5:00/km) and a name. Repeats: 6x(…; …). Adjust the speeds to yourself!","Program sam nastavlja hitrost steze": "The program sets the treadmill speed","previdno in počasi; če hitrost spremeniš na konzoli, program do naslednjega odseka miruje": "gently and gradually; if you change the speed on the console, the program pauses until the next segment","Največja hitrost programa (km/h)": "Maximum program speed (km/h)","Glasovna navodila programa in cilja": "Voice guidance for program and goal","odsek, odštevanje, cilj dosežen": "segment, countdown, goal reached","Cilj": "Goal","brez cilja": "no goal","razdalja (km)": "distance (km)","čas (min)": "time (min)","ciljni čas": "target time","Pri cilju z razdaljo lahko vpišeš še ciljni čas: med tekom vidiš, koliko si pred ali za načrtom. Steza se ob cilju ne ustavi sama.": "With a distance goal you can also enter a target time: during the run you see how far ahead of or behind plan you are. The treadmill does not stop by itself at the goal.","Virtualni tekmeci": "Virtual opponents","neobvezno · največ 20": "optional · max 20","8 tekačev": "8 runners","10 tekačev": "10 runners","15 tekačev": "15 runners","20 tekačev": "20 runners","Tekač z enakomernim tempom": "Runner at a steady pace","Dodaj tekača": "Add runner","Naključni tekmeci": "Random opponents","1 tekač": "1 runner","2 tekača": "2 runners","3 tekači": "3 runners","4 tekači": "4 runners","5 tekačev": "5 runners","tempo od": "pace from","do": "to","Dodaj naključne": "Add random","Vsak dobi naključno ime in tempo v izbranem razponu; med tekom rahlo niha (pospeši, popusti) kot pravi tekač.": "Each gets a random name and a pace within the chosen range; during the run it varies slightly (speeds up, eases off) like a real runner.","Duh prejšnje vadbe": "Ghost of a previous workout","Dodaj duha": "Add ghost","Moj najboljši čas na poti": "My best time on this route","Na startu": "On the start line","Odstrani vse": "Remove all","Tekmeci na vzponih upočasnijo": "Opponents slow down on climbs","nastavljeni tempo velja za ravnino": "the set pace applies to flat ground","Duhci tekmecev na videu": "Opponent ghosts on the video","figure v barvah tekmecev, ko je tekmec v bližini": "figures in the opponents' colours when an opponent is close","Med tekom": "During the run","namigi · glas": "hints · voice","Obvestila na zaslonu": "On-screen hints","hrib ali spust čez 50 m, zavoji, tekmec 20 m pred/za mano, prehitevanje": "climb or descent in 50 m, turns, opponent 20 m ahead/behind, overtaking","Glasovni klic po vsakem kilometru": "Voice call after every kilometer","čas, utrip, mesto; deluje tudi brez drugih namigov": "time, heart rate, position; works even without other hints","Glasovna obvestila": "Voice announcements","govor brskalnika; slovenski glas je odvisen od sistema": "browser speech; the available voice depends on the system","Vir ploščic zemljevida": "Map tile source","Prazno = OpenStreetMap. Ta ploščice dovoli samo, ko je aplikacija odprta prek strežnika (http:// ali https://), ker zahteva glavo Referer, ki je brskalnik pri datoteki (file://) ne pošlje. Lasten vir: naslov z {z}, {x} in {y}, npr. od MapTiler ali Thunderforest z brezplačnim ključem, recimo https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=TVOJ_KLJUČ": "Empty = OpenStreetMap. It only serves tiles when the app is opened via a server (http:// or https://), because it requires a Referer header that the browser does not send for a file (file://). Custom source: an address with {z}, {x} and {y}, e.g. from MapTiler or Thunderforest with a free key, such as https://tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=YOUR_KEY","Ob koncu poti se steza samodejno postopoma ustavi in vadba se konča.": "At the end of the route the treadmill slows down and stops automatically and the workout ends.","Velikost prikaza": "Display size","med tekom": "during the run","Spreminjaš lahko tudi med tekom (gumba »Prikaz −/+«, tipki − in +). Zemljevid 0 % = skrit.": "You can also change it during the run (Display −/+ buttons, − and + keys). Map 0 % = hidden.","Številke (hitrost, tempo, razdalja …)": "Numbers (speed, pace, distance …)","Zemljevid": "Map","Namigi, obvestila in program": "Hints, messages and program","Lestvica tekmecev": "Opponent leaderboard","Profil poti": "Route profile","Začni": "Start","Zgodovina vadb": "Workout history","Izvozi vse (JSON)": "Export all (JSON)", "Varnostna kopija": "Backup", "Video in pot, usklajena s tvojo tekaško stezo. Trak zaženeš s tipko Start na konzoli.": "Route video synced to your treadmill. Start the belt with the Start key on the console.", "Nastavitve": "Settings", "Nazaj": "Back", "Več možnosti poti": "More route options", "Aplikacija": "App", "Steza": "Treadmill", "Steza sledi hitrosti posnetka": "Treadmill follows the recorded speed", "hitrost steze se spreminja kot pri osebi, ki je posnela pot (v klanec počasneje, po ravnem hitreje)": "the treadmill speed changes like the person who recorded the route (slower uphill, faster on the flat)", "Hitrost glede na posnetek (%)": "Speed relative to the recording (%)", "Največja hitrost (km/h)": "Maximum speed (km/h)", "Hitrost steze nikoli ne preseže te meje. Če hitrost spremeniš sam (gumba ali konzola), sledenje za nekaj časa počaka. Pri programu s samodejno hitrostjo ima program prednost.": "The treadmill speed never exceeds this limit. If you change the speed yourself (buttons or console), following pauses for a while. A program with automatic speed takes priority.", "Ni GPX?": "No GPX?", "Samo video": "Video only", "Za video brez datoteke GPX vpiši dolžino poti. Video teče sorazmerno s tvojo hitrostjo, brez naklona in zemljevida. Pot se shrani kot običajno.": "For a video without a GPX file, enter the route length. The video plays in proportion to your speed, without incline or map. The route is saved as usual.", "Rekordi in statistika": "Records and statistics", "Kilometri po tednih": "Kilometers per week", "Osebni rekordi": "Personal records", "Najboljši časi po poteh": "Best times per route", "vadbe · poti · nastavitve": "workouts · routes · settings", "Kopija vsebuje vadbe, shranjene poti (GPX) in nastavitve, ne pa videov. Z obnovo jih preneseš na drugo napravo ali v aplikacijo; obstoječe vadbe ostanejo.": "The backup contains workouts, saved routes (GPX) and settings, but not videos. Restore it to move them to another device or into the app; existing workouts are kept.", "Shrani varnostno kopijo": "Save backup", "Obnovi iz kopije": "Restore from backup","Potrebuješ Chrome ali Edge. Datoteko odpri neposredno ali prek": "Requires Chrome or Edge. Open the file directly or via",". Pri prvi povezavi izberi stezo na seznamu Bluetooth naprav.": ". On first connection, choose the treadmill in the Bluetooth device list.","❚❚ PAVZA": "❚❚ PAUSE","Hitrost −0,1": "Speed −0.1","Hitrost +0,1": "Speed +0.1","Celozaslonski": "Fullscreen","Prikaz −": "Display −","Prikaz +": "Display +","Končaj": "Finish","Zapreti aplikacijo?": "Close the app?","Shranjene nastavitve in zgodovina ostanejo.": "Saved settings and history are kept.","Ostani": "Stay","Zapri aplikacijo": "Close app","Potrdi": "OK","Prekliči": "Cancel","Povzetek vadbe": "Workout summary","Prenesi TCX (Strava, Garmin)": "Download TCX (Strava, Garmin)","Zapri": "Close","Aplikacija za Android": "Android app", "Nadaljuj zadnjo pot": "Continue last route", "Naloži": "Load","Naloži novo različico strani (HTML)": "Load a new page version (HTML)","Vrni vgrajeno različico": "Restore built-in version","Novo različico trakorama.html izbereš z USB ključka ali iz mape na TV. Nastavitve, poti in zgodovina ostanejo.": "Choose a new trakorama.html from a USB stick or a folder on the TV. Settings, routes and history are kept.","Pomoč": "Help", "Prenesi pravo okolico": "Download real surroundings", "Dodaj prave hribe": "Add real hills", "Gozd, voda, polja, hiše in podlaga po zemljevidu OpenStreetMap, hribi iz javnih podatkov o višinah. Prenese se enkrat in shrani k poti, zato pozneje deluje brez interneta. Območje poti se pri tem pošlje javnima strežnikoma (Overpass, Terrain Tiles).": "Forest, water, fields, houses and road surface from OpenStreetMap, hills from public elevation data. Downloaded once and saved with the route, so it works offline later. The area of the route is sent to two public servers (Overpass, Terrain Tiles).", "Brez videa: narisana pokrajina": "No video: drawn scenery", "Namesto videa aplikacija iz GPX nariše cesto z ovinki in klanci. Okolica je izmišljena. Naklon, zemljevid in tekmeci delujejo kot pri videu.": "Instead of a video, the app draws a road with the bends and climbs from the GPX. The surroundings are made up. Incline, map and opponents work as with a video.", "Kalorije": "Calories", "Spol": "Gender", "moški": "male", "ženska": "female", "za postavo tvojega duhca na videu": "for the figure of your ghost on the video", "Število krogov": "Number of laps", "Vsak profil ima svoje nastavitve, tekmece, rekorde in zgodovino. Poti, naprave in jezik so skupni.": "Each profile has its own settings, opponents, records and history. Routes, devices and language are shared.", "Preimenuj": "Rename", "Dodaj profil": "Add profile", "Izbriši profil": "Delete profile", "Profil": "Profile", "Tvoja višina (cm)": "Your height (cm)", "za oceno korakov": "for the step estimate", "Ohlajanje po cilju": "Cool-down after the finish", "brez": "none", "hitrost (km/h)": "speed (km/h)", "Po cilju gre naklon na 0 %, steza počasi upočasni do te hitrosti in se po izteku časa ustavi. Prekineš z OK, »Končaj« ali tipko Stop na konzoli. Hitrosti nikoli ne poveča.": "After the finish the incline goes to 0 %, the treadmill gently slows to this speed and stops when the time is up. Interrupt it with OK, Finish or the Stop key on the console. It never speeds up.", "Po moji meri": "Matched to me", "Tekmeci moje hitrosti": "Opponents at my speed", "Razporedi se jih toliko, kolikor je izbranih pri naključnih, nekaj malo počasnejših in nekaj malo hitrejših od tebe. Ob vsakem začetku se prilagodijo povprečju tvojih zadnjih petih vadb.": "Adds as many as selected for random opponents, some slightly slower and some slightly faster than you. At every start they adapt to the average of your last five workouts.", "Prikaži diagnostiko steze med tekom": "Show treadmill diagnostics during the run", "Kilometri in kalorije na konzoli steze": "Kilometres and calories on the treadmill console", "zamenjana polja (T540C)": "swapped fields (T540C)", "običajna polja": "standard fields", "Če konzola pri KM kaže kalorije, izberi drugo možnost. Številke v aplikaciji se ne spremenijo.": "If the console shows calories at KM, choose the other option. The numbers in the app do not change.","Trakorama · avtor: Primož Škarget": "Trakorama · author: Primož Škarget","Naprava": "Device","tekalna steza": "treadmill","kolo (pametni trenažer)": "bike (smart trainer)","Težavnost klancev (%)": "Climb difficulty (%)","kot pri drugih aplikacijah: 50 % = klanec se zdi pol tako strm, 100 % = resnični naklon; spusti olajšajo vožnjo": "as in other apps: 50 % = a climb feels half as steep, 100 % = the real gradient; descents make riding easier","Enote": "Units","metrične (km, km/h, m)": "metric (km, km/h, m)","imperialne (mi, mph, ft)": "imperial (mi, mph, ft)","Postavitev številk": "Number layout","zgoraj in levo": "top and left","spodaj (klasično)": "bottom (classic)","Zgoraj: hitrost, razdalja, čas in napredek na sredini zgoraj; ostali podatki in lestvica levo; spodaj le profil.": "Top: speed, distance, time and progress at the top centre; other data and the leaderboard on the left; only the profile at the bottom.","Najvišji utrip": "Maximum heart rate","za cone utripa med tekom": "for heart rate zones during the run","Hitrost": "Speed","Tempo": "Pace","Razdalja": "Distance","Do cilja": "To go","Čas": "Time","Naklon": "Incline","Utrip": "Heart rate","Moč": "Power","Polja med tekom": "Fields during the run","Izberi, katere številke so spodaj na zaslonu. Manj polj = manj zakritega videa.": "Choose which numbers are shown at the bottom of the screen. Fewer fields = less of the video covered.","Zvok videa": "Video sound","izklopljeno = video teče brez zvoka": "off = the video plays without sound","Odzivnost naklona": "Incline responsiveness","mirna": "calm","običajna": "normal","hitra": "fast","Običajna: naklon iz 150 m poti, spremembe od 1 %, največ en premik na 10 s. Mirna še manj obremeni motor, hitra natančneje sledi kratkim klancem (kot prej), a motor dela precej več, posebej pri GPX iz ure ali telefona.": "Normal: incline from 150 m of route, changes from 1 %, at most one move per 10 s. Calm puts even less load on the motor; fast follows short climbs more closely (as before), but the motor works much more, especially with GPX from a watch or phone.","−0,2 s": "−0.2 s","+0,2 s": "+0.2 s","Uskladi video z GPS": "Sync video with GPS","Pot": "Route","Poveži": "Link","Predvajaj": "Play","Odstrani vse točke": "Remove all points","Izvozi usklajen GPX": "Export synced GPX","Poišči v videu prepoznavno mesto (most, križišče, vrh klanca), nato pomakni oranžno piko na isto mesto na zemljevidu ali profilu in pritisni »Poveži«. Pika sama sledi videu po trenutni uskladitvi, zato je treba popraviti le razliko. Že 3–5 točk zadošča; med njimi se video enakomerno raztegne. Točka blizu starta popravi začetni zamik, točka na cilju pa konec (npr. pred odjavnimi napisi).": "Find a recognisable spot in the video (a bridge, a junction, the top of a climb), then move the orange dot to the same place on the map or profile and press \"Link\". The dot follows the video using the current sync, so you only correct the difference. 3–5 points are enough; between them the video is stretched evenly. A point near the start sets the start offset, a point at the finish sets the end (e.g. before the closing credits).","10:00 8 Ogrevanje; 6x(2:00 12 Hitro; 1:00 8 Počasi); 5:00 7 Ohlajanje": "10:00 8 Warm-up; 6x(2:00 12 Fast; 1:00 8 Easy); 5:00 7 Cool-down","npr. 30:00": "e.g. 30:00","Ime (npr. Ana)": "Name (e.g. Anna)","tempo m:ss /km ali km/h": "pace m:ss /km or km/h","Število naključnih tekmecev": "Number of random opponents","samodejno (OpenStreetMap)": "automatic (OpenStreetMap)","tipka OK / Enter": "OK / Enter key","tipka ,": ", key","tipka .": ". key","tipka F": "F key","tipka −": "− key","tipka +": "+ key"};
 /** Prevod statičnih besedil strani (izvirnik je slovenski); teče enkrat ob zagonu, če je izbrana angleščina. */
 function applyStaticLang() {
   if (!EN) return;
@@ -2397,7 +2399,7 @@ function refresh() {
   const sim = $('simulate').checked;
   $('bleBox').hidden = sim;
   const missing = [];
-  if (!state.video.file) missing.push(tr('video ali narisana pokrajina', 'video or drawn scenery')); $('sceneRow').hidden = !!state.video.file;
+  if (!state.video.file) missing.push(tr('video ali narisana pokrajina', 'video or drawn scenery')); $('sceneRow').hidden = isScene(); updateEnvRow();
   if (!state.route) missing.push(tr('veljaven GPX', 'a valid GPX'));
   if (!sim && !state.device) missing.push(tr('steza (Poišči in poveži stezo)', 'treadmill (Find and connect)'));
   const tag = (id, ok, txt) => { const t = $(id); t.textContent = ok ? '✓ ' + txt : tr('obvezno', 'required'); t.classList.toggle('done', ok); t.classList.toggle('req', !ok); };
@@ -2700,7 +2702,7 @@ async function saveRouteEntry() {
     if (old && old.anchors && old.anchors.length && Math.abs((old.lengthM || 0) - rec.lengthM) < 1) rec.anchors = old.anchors;   // kontrolne točke ostanejo
     if (state.video.handle && state.gpx.handle) { rec.videoHandle = state.video.handle; rec.gpxHandle = state.gpx.handle; }
     else rec.gpxText = await state.gpx.file.text();         // brez ročajev (Android/TV): shranimo samo besedilo majhnega GPX; video ostane na ključu
-    if (isScene()) { rec.scene = true; rec.videoName = tr('narisana pokrajina', 'drawn scenery'); }
+    if (isScene()) { rec.scene = true; const ev = ENV.get(state.routeId) || (old && old.env); if (envOk(ev)) rec.env = ev; rec.videoName = tr('narisana pokrajina', 'drawn scenery'); }
     if (state.video.file.uri) { rec.videoUri = state.video.file.uri; rec.videoSize = state.video.file.size || 0; }   // aplikacija Android: naslov videa
     await DB.put('routes', rec);
     updateSyncRow();
@@ -2711,7 +2713,7 @@ async function saveRouteEntry() {
 async function renderSaved() {
   let rs = [];
   try { rs = (await DB.getAll('routes')).sort((a, b) => b.lastUsed - a.lastUsed); } catch (e) { storeStatus(tr('BRANJE NI USPELO: ', 'READING FAILED: ') + ((e && e.name) || '') + ' ' + ((e && e.message) || ''), true); }
-  state.savedCount = rs.length;
+  state.savedCount = rs.length; for (const r of rs) { const id = `${r.gpxName}|${Math.round(r.lengthM)}`; if (r.env && !ENV.has(id) && envOk(r.env)) ENV.set(id, r.env); }
   renderResume(rs[0]);
   $('savedBox').hidden = !rs.length;
   const spark = (pr) => {
@@ -2920,7 +2922,7 @@ async function loadSavedRoute_(r, interactive) {
     await setGpxOrThrow(await r.gpxHandle.getFile(), r.gpxHandle);
   } else if (r.gpxText || r.gpxBlob) {                      // video ni shranjen: naložimo pot, video izbereš s ključa
     await setGpxOrThrow(new File([r.gpxText !== undefined ? r.gpxText : r.gpxBlob], r.gpxName, { type: 'application/gpx+xml' }), null);
-    if (r.scene) { $('useTime').checked = r.useTime !== false; saveSettings(); setScene(); msg(tr('Naloženo: ', 'Loaded: ') + r.title); return true; }
+    if (r.scene) { if (envOk(r.env) && !ENV.has(state.routeId)) ENV.set(state.routeId, r.env); $('useTime').checked = r.useTime !== false; saveSettings(); setScene(); msg(tr('Naloženo: ', 'Loaded: ') + r.title); return true; }
     if (state.video.file && state.video.file.name !== r.videoName) clearVideo();                  // video prejšnje poti ne sodi k tej
     $('offset').value = r.offset || 0; $('useTime').checked = r.useTime !== false; saveSettings();
     if (r.videoUri && window.AndroidMedia && AndroidMedia.ok(r.videoUri)) {     // aplikacija Android: video je še na istem mestu
@@ -3441,7 +3443,7 @@ async function startRide() {
   const onMessage = (m) => { $('statusMsg').textContent = m; };
 
   freeUrl(state.videoUrl);
-  const scene = isScene() ? makeScene(lapsN() > 1 ? lapRoute(state.route, lapsN()) : state.route) : null;
+  const scene = isScene() ? makeScene(lapsN() > 1 ? lapRoute(state.route, lapsN()) : state.route, envOf(state.routeId)) : null;
   state.videoUrl = scene ? null : mediaUrl(state.video.file); state.playErr = null;
   if (scene) video = sceneClock(state.route.length); else video.src = state.videoUrl;
   if (!scene) await new Promise((res, rej) => {
@@ -4288,7 +4290,7 @@ function sceneGeo(route) {
   T = blur(T, 2); const H = new Float64Array(n); H[0] = Math.atan2(X[Math.min(6, n - 1)] - X[0], Y[Math.min(6, n - 1)] - Y[0]); for (let i = 1; i < n; i++) H[i] = H[i - 1] + T[i];
   const L = route.length, laps = route.laps || 1, dH = H[n - 1] - H[0], dE = E[n - 1] - E[0];
   const at = (A, D, d) => { d = Math.min(Math.max(d, 0), L); const l = Math.min(Math.floor(d / L1), laps - 1), x = Math.min((d - l * L1) / S, n - 1), i = Math.min(Math.floor(x), n - 2); return A[i] + (A[i + 1] - A[i]) * (x - i) + l * D; };
-  return { L, L1, laps, head: (d) => at(H, dH, d), elev: (d) => at(E, dE, d) };
+  return { L, L1, laps, raw: { X, Y, n, kx }, head: (d) => at(H, dH, d), elev: (d) => at(E, dE, d) };
 }
 /** Sličice dreves, hiš … po enkrat narisane, vsaka v 5 stopnjah meglice. m = velikost v metrih [širina, višina]. */
 const SCSPR = { set: null, fog: [206, 222, 230] };
@@ -4326,6 +4328,11 @@ function sceneSprites() {
     pine: [mk(150, 270, 5.2, 10.5, conifer(['#1f4630', '#32634a'])), mk(150, 250, 4.8, 8.5, conifer(['#274d2c', '#3f6f3e']))],
     bush: [mk(150, 90, 2.6, 1.5, (g, w, h) => { shade(g, w / 2, h - 5, w * 0.48); for (let k = 0; k < 3; k++) for (let i = 0; i < 16; i++) dot(g, w * (0.2 + 0.6 * hash2(i, 31 + k)), h * (0.42 + 0.34 * hash2(i, 41 + k)) - k * h * 0.08, h * (0.2 - k * 0.04), G2[k]); })],
     house: [mk(300, 190, 11, 7, house('#efe6d2', '#a4492f')), mk(300, 190, 12, 7.5, house('#e6d3b0', '#8d3f2b')), mk(300, 190, 10, 6.4, house('#f3f1ea', '#5f5a55'))],
+    block: [mk(300, 260, 20, 14, (g, w, h) => { shade(g, w / 2, h - 6, w * 0.5); g.fillStyle = '#d9d2c4'; g.fillRect(w * 0.08, h * 0.08, w * 0.84, h * 0.9); g.fillStyle = '#0000001a'; g.fillRect(w * 0.6, h * 0.08, w * 0.32, h * 0.9); g.fillStyle = '#8a8580'; g.fillRect(w * 0.06, h * 0.05, w * 0.88, h * 0.045); for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { g.fillStyle = '#53697a'; g.fillRect(w * (0.13 + c * 0.13), h * (0.15 + r * 0.2), w * 0.075, h * 0.11); } })],
+    hall: [mk(340, 130, 30, 9, (g, w, h) => { shade(g, w / 2, h - 5, w * 0.5); g.fillStyle = '#c3c9cd'; g.fillRect(w * 0.03, h * 0.25, w * 0.94, h * 0.72); g.fillStyle = '#6f7c86'; g.beginPath(); g.moveTo(w * 0.01, h * 0.28); g.lineTo(w * 0.5, h * 0.06); g.lineTo(w * 0.99, h * 0.28); g.fill(); g.fillStyle = '#00000012'; for (let i = 1; i < 14; i++) g.fillRect(w * i / 14, h * 0.28, 2, h * 0.69); g.fillStyle = '#7d8a94'; g.fillRect(w * 0.4, h * 0.5, w * 0.2, h * 0.47); })],
+    barn: [mk(240, 150, 9, 5.4, (g, w, h) => { shade(g, w / 2, h - 5, w * 0.5); g.fillStyle = '#8c6a48'; g.fillRect(w * 0.1, h * 0.45, w * 0.8, h * 0.53); g.fillStyle = '#0000001f'; for (let i = 1; i < 12; i++) g.fillRect(w * (0.1 + i * 0.0667), h * 0.45, 2, h * 0.53); g.fillStyle = '#6e5a50'; g.beginPath(); g.moveTo(w * 0.04, h * 0.48); g.lineTo(w * 0.18, h * 0.08); g.lineTo(w * 0.82, h * 0.08); g.lineTo(w * 0.96, h * 0.48); g.fill(); g.fillStyle = '#4b3725'; g.fillRect(w * 0.38, h * 0.56, w * 0.24, h * 0.42); })],
+    church: [mk(260, 380, 15, 22, (g, w, h) => { shade(g, w / 2, h - 6, w * 0.5); g.fillStyle = '#f3efe4'; g.fillRect(w * 0.36, h * 0.6, w * 0.58, h * 0.39); g.fillStyle = '#a4492f'; g.beginPath(); g.moveTo(w * 0.32, h * 0.61); g.lineTo(w * 0.42, h * 0.45); g.lineTo(w * 0.9, h * 0.45); g.lineTo(w * 0.98, h * 0.61); g.fill(); g.fillStyle = '#f8f5ec'; g.fillRect(w * 0.12, h * 0.3, w * 0.26, h * 0.69); g.fillStyle = '#00000014'; g.fillRect(w * 0.28, h * 0.3, w * 0.1, h * 0.69); g.fillStyle = '#5b7d6d'; g.beginPath(); g.moveTo(w * 0.09, h * 0.31); g.lineTo(w * 0.25, h * 0.05); g.lineTo(w * 0.41, h * 0.31); g.fill(); g.fillStyle = '#c9a227'; g.fillRect(w * 0.243, h * 0.005, w * 0.014, h * 0.06); g.fillRect(w * 0.225, h * 0.02, w * 0.05, h * 0.01); g.fillStyle = '#4a5a66'; for (const x of [0.46, 0.62, 0.78]) { g.beginPath(); g.arc(w * (x + 0.03), h * 0.72, w * 0.03, Math.PI, 0); g.fill(); g.fillRect(w * x, h * 0.72, w * 0.06, h * 0.12); } g.beginPath(); g.arc(w * 0.25, h * 0.4, w * 0.035, 0, 7); g.fill(); })],
+    vine: [mk(90, 80, 1.3, 1.5, (g, w, h) => { g.fillStyle = '#6b5236'; g.fillRect(w * 0.47, h * 0.3, w * 0.06, h * 0.7); for (let i = 0; i < 20; i++) dot(g, w * (0.2 + 0.6 * hash2(i, 81)), h * (0.15 + 0.45 * hash2(i, 82)), w * 0.09, ['#4d7a30', '#6d9a41'][i % 2]); })],
     bale: [mk(110, 90, 1.6, 1.3, (g, w, h) => { shade(g, w / 2, h - 5, w * 0.5); dot(g, w / 2, h * 0.5, h * 0.42, '#b99a4c'); dot(g, w * 0.47, h * 0.48, h * 0.35, '#d3b664'); g.strokeStyle = '#a5873d'; g.lineWidth = 2; for (const r of [0.1, 0.18, 0.26]) { g.beginPath(); g.arc(w * 0.47, h * 0.48, h * r, 0, 7); g.stroke(); } })],
     reed: [mk(110, 130, 1.6, 1.9, (g, w, h) => { g.lineWidth = 3; for (let i = 0; i < 24; i++) { const x = w * (0.2 + 0.6 * hash2(i, 51)), t = (hash2(i, 52) - 0.5) * 34, y = h * (0.08 + 0.4 * hash2(i, 53)); g.strokeStyle = i % 3 ? '#74843c' : '#98a154'; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x, h * 0.5, x + t, y); g.stroke(); if (i % 4 === 0) { g.strokeStyle = '#6b4a2c'; g.lineWidth = 6; g.beginPath(); g.moveTo(x + t, y); g.lineTo(x + t, y + 15); g.stroke(); g.lineWidth = 3; } } })],
     tuft: ['#6e9440', '#87a94c'].map((c, s) => mk(70, 44, 0.62, 0.36, (g, w, h) => { g.strokeStyle = c; g.lineWidth = 3; for (let i = 0; i < 11; i++) { const x = w * (0.28 + 0.44 * hash2(i, 61 + s)); g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x, h * 0.5, x + (hash2(i, 63 + s) - 0.5) * 38, h * (0.05 + 0.4 * hash2(i, 65 + s))); g.stroke(); } if (s) { dot(g, w * 0.36, h * 0.2, 3.4, '#f6f2df'); dot(g, w * 0.62, h * 0.36, 2.8, '#f2d25a'); } })),
@@ -4345,20 +4352,22 @@ function sceneSky() {
   });
   const clouds = mk(W, 200), c = clouds.getContext('2d');
   for (let i = 0; i < 15; i++) {
-    const x = (i + 0.2 + hash2(i, 71) * 0.6) * W / 15, y = 40 + hash2(i, 72) * 110, k = 0.6 + hash2(i, 73) * 0.9;
+    const x = (i + 0.2 + hash2(i, 71) * 0.6) * W / 15, y = 92 + hash2(i, 72) * 62, k = 0.6 + hash2(i, 73) * 0.9;
     for (let j = 0; j < 12; j++) { const px = x + (hash2(i * 20 + j, 74) - 0.5) * 170 * k, py = y - hash2(i * 20 + j, 75) * 22 * k, r = (16 + hash2(i * 20 + j, 76) * 26) * k;
       for (const o of [-W, 0, W]) { const q = c.createRadialGradient(px + o, py, 0, px + o, py, r); q.addColorStop(0, '#ffffff70'); q.addColorStop(1, '#ffffff00'); c.fillStyle = q; c.fillRect(px + o - r, py - r, 2 * r, 2 * r); } }
   }
   return (SCSPR.sky = { sky, hills, clouds });
 }
 const SCOL = { meadow: [112, 156, 70], meadow2: [103, 147, 64], field: [186, 170, 92], field2: [172, 158, 84], forest: [70, 108, 54], forest2: [64, 101, 50], water: [96, 146, 172], water2: [101, 151, 177], far: [128, 160, 112],
+  F: [70, 108, 54], F2: [64, 101, 50], N: [62, 96, 56], N2: [57, 90, 52], B: [78, 114, 54], B2: [72, 107, 50], A: [186, 170, 92], A2: [172, 158, 84], M: [112, 156, 70], M2: [103, 147, 64], V: [138, 146, 82], V2: [129, 138, 77], R: [122, 158, 86], R2: [114, 150, 80], S: [122, 138, 76], S2: [114, 130, 71], K: [158, 156, 148], K2: [150, 148, 141], W: [96, 146, 172], W2: [101, 151, 177], '.': [112, 156, 70], '.2': [103, 147, 64],
+  grav: [176, 165, 140], grav2: [170, 159, 134], dirt: [146, 122, 88], dirt2: [140, 116, 83], speck: [120, 108, 86], rail: [120, 92, 62],
   verge: [150, 141, 112], road: [104, 106, 110], road2: [99, 101, 105], line: [236, 236, 230], check: [30, 30, 32] };
 const SCFOG = {};                                                            // barva × 24 stopenj meglice → besedilo barve
 function fogCol(name, z) {
   const T = SCFOG[name] || (SCFOG[name] = Array.from({ length: 25 }, (_, i) => 'rgb(' + SCOL[name].map((v, k) => Math.round(v + (SCSPR.fog[k] - v) * i / 24)).join(',') + ')'));
   return T[Math.round((1 - Math.exp(-Math.max(z - 15, 0) / 260)) * 24)];
 }
-function makeScene(route) {
+function makeScene(route, env = null) {
   const geo = sceneGeo(route), S = SCN.step, N = SCN.fine, spr = sceneSprites(), bg = sceneSky(), mark = UNIT.imp ? 1609.344 : 1000;
   const seed = Math.round(geo.L1) % 997, BL = 420, loop = (d) => ((d % geo.L1) + geo.L1) % geo.L1;
   const KINDS = ['meadow', 'forest', 'field', 'meadow', 'village', 'forest', 'water', 'meadow'];
@@ -4379,6 +4388,45 @@ function makeScene(route) {
     else if (k === 'field') { if (r < 0.06) out.push([spr.bale[0], 8 + r2 * 30, 1]); else if (r > 0.975) out.push([pick(spr.leaf), 9 + r2 * 20, sc]); }
     else { if (r < 0.08) out.push([pick(spr.leaf), 7 + r2 * 28, sc]); else if (r > 0.92) out.push([spr.bush[0], 4.8 + r2 * 9, sc]); }
     if (j % 12 === 0) out.push([spr.post[0], 3.1, 1]);
+    return out;
+  };
+  // --- prava okolica
+  const eI = (d) => Math.min(Math.max(Math.round(loop(d) / ENV_ST), 0), env.n - 1), eC = (d, sd, q) => env.land[sd < 0 ? 'L' : 'R'][q][eI(d)];
+  const wet = {}, houses = new Map(), ter = env && terOk(env.t) ? env.t : null, TH = {};
+  if (ter) for (const sd of [-1, 1]) {                                       // vodna gladina naj ne visi: oba robova vodnega pasu na nižjo višino
+    const H = ter.h[sd < 0 ? 'L' : 'R'].map((a) => a.map((v) => v / 10)), A = env.land[sd < 0 ? 'L' : 'R'];
+    for (let i = 0; i < ter.n; i++) { const e = Math.min(Math.round(i * TER_ST / ENV_ST), env.n - 1); for (const q of [1, 2]) if (A[q][e] === 'W') H[q - 1][i] = H[q][i] = Math.min(H[q - 1][i], H[q][i]); }
+    TH[sd] = H;
+  }
+  if (env) {
+    for (const sd of [-1, 1]) {                                             // ob vodi je teren raven in nižji, s postopnim prehodom
+      const w = new Float64Array(env.n), A = env.land[sd < 0 ? 'L' : 'R']; for (let i = 0; i < env.n; i++) w[i] = A[0][i] === 'W' || (!ter && (A[1][i] === 'W' || A[2][i] === 'W')) ? 1 : 0;
+      const o = new Float64Array(env.n); for (let i = 0; i < env.n; i++) { let m = 0; for (let k = -5; k <= 5; k++) m = Math.max(m, (w[i + k] || 0) * (1 - Math.abs(k) / 6)); o[i] = smooth01(m); } wet[sd] = o;
+    }
+    for (const [d, lat, w, k] of env.b) { const sd = lat < 0 ? -1 : 1, key = Math.floor(d / S) * 2 + (sd > 0 ? 1 : 0); if (!houses.has(key)) houses.set(key, []); houses.get(key).push([Math.max(Math.abs(lat), w / 2 + 3.6), w, k, Math.round(d + w)]); }
+  }
+  const wetAt = (d, sd) => { const x = Math.min(loop(d) / ENV_ST, env.n - 1), i = Math.min(Math.floor(x), env.n - 2), W = wet[sd]; return W[i] + (W[i + 1] - W[i]) * (x - i); };
+  const eSide = (d, sd) => { const q = loop(d), e = wetAt(d, sd);
+    if (ter) { const x = Math.min(q / TER_ST, ter.n - 1), i = Math.min(Math.floor(x), ter.n - 2), u = x - i; return { H: TH[sd].map((a, k) => { const w = e * [1, 1, 0.5, 0, 0][k]; return (a[i] + (a[i + 1] - a[i]) * u) * SCN.vex * (1 - w) - 1.1 * w; }) }; }
+    return { m: (vnoise(q / 90, sd * 7 + seed) - 0.3) * 3 * (1 - e) - 1.1 * e, f: (vnoise(q / 260, sd * 11 + seed) - 0.25) * 18 * (1 - e) - 1.1 * e }; };
+  const hTer = (H, lat) => { if (lat <= 2.6) return 0; if (lat >= 450) return H[4]; let k = 0; while (lat > TER_LAT[k]) k++; const a = k ? TER_LAT[k - 1] : 2.6, h0 = k ? H[k - 1] : 0; return h0 + (H[k] - h0) * (lat - a) / (TER_LAT[k] - a); };
+  const eItems = (i, sd, z) => {
+    const q = loop(i * S), j = Math.floor(q / S), out = [], H = houses.get(j * 2 + (sd > 0 ? 1 : 0)), pick = (A, r) => A[Math.floor(r * A.length)], pines = vnoise(q / 150, 17 + seed) > 0.55, free = (l) => { for (let k = -2; k <= 2; k++) for (const h of houses.get((j + k) * 2 + (sd > 0 ? 1 : 0)) || []) if (Math.abs(h[0] - l) < h[1] / 2 + 2.5) return false; return true; };
+    if (H) for (const [l, w, k, r] of H) { const A = k === 'c' ? spr.church : k === 'b' ? spr.barn : k === 'h' ? spr.hall : k === 'a' ? spr.block : spr.house, sp = A[r % A.length]; out.push([sp, l, Math.min(Math.max(w / sp.mw, 0.55), k === 'd' ? 1.5 : 1.7)]); }
+    const near = eC(i * S, sd, 0);
+    for (let k = 0; k < 4; k++) {                                            // širši pasovi imajo manj gostih mest; v daljavi le vsako drugo
+      if (z > 200 && ((j + k) & 1)) continue;
+      const r = hash2(j * 4 + k, sd * 3 + seed), r2 = hash2(j * 4 + k, sd * 5 + seed + 2), r3 = hash2(j * 4 + k, sd * 7 + seed + 4), band = [0, 0, 1, 2][k], l = band === 0 ? 5.8 + r2 * 11 : band === 1 ? 18 + r2 * 23 : 43 + r2 * 38, c = eC(i * S, sd, band), sc = 0.8 + 0.45 * r3; let sp = null, m = sc;
+      if (c === 'F' || c === 'N' || c === 'B') { if (r < (band ? 0.75 : 0.36)) sp = pick(c === 'N' || (c === 'F' && pines) ? spr.pine : spr.leaf, r3); else if (!band && r > 0.88) sp = spr.bush[0]; }
+      else if (c === 'S') { if (r < 0.35) { sp = spr.bush[0]; m = sc * 1.2; } else if (r > 0.95) { sp = pick(spr.leaf, r3); m = sc * 0.6; } }
+      else if (c === 'V') { if (k !== 1) for (let v = 0; v < 3; v++) out.push([spr.vine[0], (band === 0 ? 6 : band === 1 ? 19 : 44) + v * (band ? 6 : 3.6), 1]); }
+      else if (c === 'R') { if (r < 0.05) { sp = pick(spr.leaf, r3); m = sc * 0.7; } else if (r > 0.93) sp = spr.bush[0]; }
+      else if (c === 'A') { if (band && r < 0.03) sp = spr.bale[0]; }
+      else if (c === 'M' || c === '.') { if (r < 0.022) sp = pick(spr.leaf, r3); else if (r > 0.975) sp = spr.bush[0]; }
+      if (sp && free(l)) out.push([sp, l, m]);
+    }
+    if (near === 'W' && hash2(j, sd + 40) < 0.4) out.push([spr.reed[0], 4.5 + hash2(j, sd + 41) * 0.9, 0.8]);
+    if (j % 12 === 0 && env.road[eI(i * S)] === 'A') out.push([spr.post[0], 3.1, 1]);
     return out;
   };
   // točke zadnje slike (na vsake 4 m): za risanje in za postavitev duhcev
@@ -4409,35 +4457,64 @@ function makeScene(route) {
     g.globalAlpha = 1; g.imageSmoothingEnabled = true;
     const top = Math.min(Math.max(hor, 1), H); g.drawImage(bg.sky, 0, 0, 4, 256, 0, Math.min(hor - H * 0.75, 0), W, Math.max(H * 0.75, hor));
     const turn = Math.round(Math.PI * 2 * F), off = Math.round(((hc / (Math.PI * 2)) % 1 + 1) % 1 * turn);
-    for (const [im, y, h] of [[bg.clouds, hor - H * 0.42, H * 0.3], [bg.hills, hor - H * 0.135, H * 0.15]]) for (let x = -off; x < W; x += turn) if (x + turn > 0) g.drawImage(im, 0, 0, im.width, im.height, x, y, turn, h);
-    if (top < H) { g.fillStyle = fogCol('far', 230); g.fillRect(0, top, W, H - top); }
+    for (const [im, y, h] of [[bg.clouds, hor - H * 0.42, H * 0.3], ...(ter ? [] : [[bg.hills, hor - H * 0.135, H * 0.15]])]) for (let x = -off; x < W; x += turn) if (x + turn > 0) g.drawImage(im, 0, 0, im.width, im.height, x, y, turn, h);
+    if (ter) {                                                               // pravo obzorje: najprej daljni, nato bližnji hribi
+      if (top < H) { g.fillStyle = '#dce8ec'; g.fillRect(0, Math.floor(top) - 1, W, H); }   // pogled v dolino: obzorje je pod višino oči
+      const x = Math.min(loop(s) / SKY_ST, ter.m - 1), i = Math.floor(x), u = x - i, p = ter.sk[i], q = ter.sk[Math.min(i + 1, ter.m - 1)], st = Math.PI * 2 / SKY_N, j0 = Math.floor((hc - 0.72) / st), j1 = Math.ceil((hc + 0.72) / st);
+      for (const [l, c] of [[1, '#a6bdcc'], [0, '#8dab9a']]) {
+        const pt = (j) => { const k = ((j % SKY_N) + SKY_N) % SKY_N, a = (p[l][k] + (q[l][k] - p[l][k]) * u) / 1000; return [W / 2 + F * Math.tan(Math.min(Math.max(j * st - hc, -1.2), 1.2)), hor - F * a * SCN.vex]; };
+        g.fillStyle = c; g.beginPath(); g.moveTo(-10, H); let a = pt(j0); g.lineTo(Math.min(a[0], -10), a[1]); for (let j = j0 + 1; j <= j1; j++) { const b = pt(j); g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); a = b; } g.lineTo(Math.max(a[0], W + 10), a[1]); g.lineTo(W + 10, H); g.closePath(); g.fill();
+      }
+    }
+    else if (top < H) { g.fillStyle = fogCol('far', 230); g.fillRect(0, top, W, H - top); }
     const quad = (c, x1, y1, x2, y2, x3, y3, x4, y4) => { g.fillStyle = c; g.beginPath(); g.moveTo(x1, y1 - 0.8); g.lineTo(x2, y2 - 0.8); g.lineTo(x3, y3 + 0.4); g.lineTo(x4, y4 + 0.4); g.closePath(); g.fill(); };
     const band = (c, a, b, l, r) => {                                        // trak ceste med točkama a (bližja) in b, od l do r metrov
       const pt = (i, q) => { const z = Math.max(Z[i] - q * Math.sin(A[i]), 1.2); return [sx(X[i] + q * Math.cos(A[i]), z), sy(Y[i], z)]; }, p = pt(b, l), q = pt(b, r), u = pt(a, r), v = pt(a, l);
       quad(c, p[0], p[1], q[0], q[1], u[0], u[1], v[0], v[1]);
     };
     const T = new Map(), tr3 = (i, sd) => { const k = i * 2 + (sd > 0 ? 1 : 0); let t = T.get(k); if (!t) { const q = side(D[i], sd), z = Z[i], mx = q.k === 'water' ? 10 : 18, fx3 = 70 + z * 0.85; t = { q, mx, fx3, x1: sx(X[i] + sd * mx, z), y1: sy(Y[i] + q.m, z), x2: sx(X[i] + sd * fx3, z), y2: sy(Y[i] + q.f, z), xc: sx(X[i] + sd * 2.6 * Math.cos(A[i]), Math.max(z - sd * 2.6 * Math.sin(A[i]), 1.2)), yc: sy(Y[i], Math.max(z - sd * 2.6 * Math.sin(A[i]), 1.2)) }; T.set(k, t); } return t; };
+    const T4 = new Map(), hAt = (t, lat, z) => (t.H ? hTer(t.H, lat) : lat < 18 ? t.m * Math.max(lat - 2.6, 0) / 15.4 : t.m + (t.f - t.m) * Math.min((lat - 18) / (72 + z * 0.85), 1));
+    const tr4 = (i, sd) => { const k = i * 2 + (sd > 0 ? 1 : 0); let t = T4.get(k); if (!t) { const q = eSide(D[i], sd), z = Z[i], zi = Math.max(z - sd * 2.6 * Math.sin(A[i]), 1.2); t = { x: [sx(X[i] + sd * 2.6 * Math.cos(A[i]), zi)], y: [sy(Y[i], zi)] };
+      for (const l of [18, 42, 82, 90 + z * 0.85, 5.2, 86 + z * 0.38]) { t.x.push(sx(X[i] + sd * l, z)); t.y.push(sy(Y[i] + hAt(q, l, z), z)); } T4.set(k, t); } return t; };
     let b = N;
     while (b > 0) {
       const w = b > 60 ? 4 : b > 30 ? 2 : 1; let a = b - 1; while (a > 0 && (j0 + a - 1) % w) a--;
       const z = Z[a], stripe = Math.floor((j0 + a) / 4) & 1;
-      for (const sd of [-1, 1]) {
+      if (env) for (const sd of [-1, 1]) {
+        const n = tr4(a, sd), f = tr4(b, sd); let near = eC(D[a], sd, 0), run = 1; const st = stripe ? '2' : '';
+        for (let q = 4; q >= 1; q--) {                                       // od daleč proti cesti; sosednja pasova z istimi tlemi združimo
+          const c = q === 1 ? near : eC(D[a], sd, q - 1), nx = q > 2 ? eC(D[a], sd, q - 2) : null; if (nx === c) { run++; continue; }
+          const o = q + run - 1; run = 1; let i = q - 1; if (q === 1 && near === 'W') { quad(fogCol('M' + st, z), f.x[0], f.y[0], f.x[5], f.y[5], n.x[5], n.y[5], n.x[0], n.y[0]); i = 5; }
+          const col = fogCol(c + st, z);
+          if (ter && o > 1) {                                                // po pobočju: vsak del posebej, da se vidi oblika hriba (temnejši, kjer pada)
+            const E = [i]; for (let w = i + 1; w < o; w++) E.push(w); if (o === 4 && z > 40) E.push(6); E.push(o);
+            for (let w = E.length - 1; w > 0; w--) quad(col, f.x[E[w - 1]], f.y[E[w - 1]], f.x[E[w]], f.y[E[w]], n.x[E[w]], n.y[E[w]], n.x[E[w - 1]], n.y[E[w - 1]]);
+          } else quad(col, f.x[i], f.y[i], f.x[o], f.y[o], n.x[o], n.y[o], n.x[i], n.y[i]);
+        }
+      }
+      else for (const sd of [-1, 1]) {
         const n = tr3(a, sd), f = tr3(b, sd), k = n.q.k, c = fogCol(k + (stripe ? '2' : ''), z), near = k === 'water' ? fogCol('meadow' + (stripe ? '2' : ''), z) : c;
         quad(c, f.x1, f.y1, f.x2, f.y2, n.x2, n.y2, n.x1, n.y1);
         quad(near, f.xc, f.yc, f.x1, f.y1, n.x1, n.y1, n.xc, n.yc);
       }
+      const rc = env ? env.road[eI(D[a])] : 'A', bridge = !!env && env.br[eI(D[a])] === '1';
       band(fogCol('verge', z), a, b, -SCN.road - 0.45, SCN.road + 0.45);
-      band(fogCol(stripe ? 'road2' : 'road', z), a, b, -SCN.road, SCN.road);
-      if (z < 150) { const c = fogCol('line', z); band(c, a, b, -SCN.road + 0.12, -SCN.road + 0.22); band(c, a, b, SCN.road - 0.22, SCN.road - 0.12); if ((((j0 + a - 1) % 3) + 3) % 3 === 0 && w === 1) band(c, a, b, -0.06, 0.06); }
+      band(fogCol((rc === 'g' ? 'grav' : rc === 'd' ? 'dirt' : 'road') + (stripe ? '2' : ''), z), a, b, -SCN.road, SCN.road);
+      if (rc !== 'A' && z < 60) { g.fillStyle = fogCol(rc === 'f' ? 'road2' : 'speck', z + 30); for (let q = 0; q < 14; q++) { const gi = (j0 + a) * 16 + q, u = hash2(gi, 121), y = Y[a] + (Y[b] - Y[a]) * u, zz = Z[a] + (Z[b] - Z[a]) * u, k = F / zz, l = (hash2(gi, 122) * 2 - 1) * (SCN.road - 0.1), w = (0.05 + 0.13 * hash2(gi, 123)) * k; if (zz > 3) g.fillRect(sx(X[a] + (X[b] - X[a]) * u + l * Math.cos(A[a]), zz), sy(y, zz), w, w * 0.32 + 0.5); } }
+      if (rc === 'A' && z < 150) { const c = fogCol('line', z); band(c, a, b, -SCN.road + 0.12, -SCN.road + 0.22); band(c, a, b, SCN.road - 0.22, SCN.road - 0.12); if ((((j0 + a - 1) % 3) + 3) % 3 === 0 && w === 1) band(c, a, b, -0.06, 0.06); }
+      if (bridge && z < 220) for (const sd of [-1, 1]) for (const hh of [0.5, 1.05]) {             // ograja mostu
+        const e = (i, up) => { const zz = Math.max(Z[i] - sd * 2.7 * Math.sin(A[i]), 1.2); return [sx(X[i] + sd * 2.7 * Math.cos(A[i]), zz), sy(Y[i] + up, zz)]; }, p = e(a, hh), q = e(b, hh), u = e(b, hh - 0.1), v = e(a, hh - 0.1), c = fogCol('rail', z);
+        quad(c, p[0], p[1], q[0], q[1], u[0], u[1], v[0], v[1]); if (hh > 1) { const f0 = e(a, 0), k = F / Z[a]; g.fillStyle = c; g.fillRect(p[0] - 0.05 * k, p[1], 0.1 * k, f0[1] - p[1]); }
+      }
       for (let i = b; i > a; i--) things(i);
       b = a;
     }
     function things(i) {
       const z = Z[i], gi = j0 + i - 1; if (z < 2.5) return; const k = F / z, lv = Math.min(Math.floor((1 - Math.exp(-Math.max(z - 15, 0) / 260)) * 6), 4);
       for (const sd of [-1, 1]) {
-        const put = (sp, lat, sc) => { const t = side(D[i], sd), mx = t.k === 'water' ? 10 : 18, y = lat < mx ? t.m * Math.max(lat - 2, 0) / (mx - 2) : t.m + (t.f - t.m) * (lat - mx) / (52 + z * 0.85), w = sp.mw * sc * k, h = sp.mh * sc * k, x = sx(X[i] + sd * lat, z); if (x + w < 0 || x - w > W || w < 1) return; g.drawImage(sp.lv[lv], x - w / 2, sy(Y[i] + y, z) - h * 0.985, w, h); };
-        const L = items(gi, sd).sort((p, q) => q[1] - p[1]); for (const o of L) put(o[0], o[1], o[2]);
-        if (z < 45) for (let q = 0; q < 3; q++) { const r = hash2(gi * 3 + q, sd + 90); put(spr.tuft[r > 0.9 ? 1 : 0], 2.9 + hash2(gi * 3 + q, sd + 95) * 5, 0.7 + r * 0.6); }
+        const put = (sp, lat, sc) => { const t = env ? eSide(D[i], sd) : side(D[i], sd), mx = t.k === 'water' ? 10 : 18, y = env ? hAt(t, lat, z) : lat < mx ? t.m * Math.max(lat - 2, 0) / (mx - 2) : t.m + (t.f - t.m) * (lat - mx) / (52 + z * 0.85), w = sp.mw * sc * k, h = sp.mh * sc * k, x = sx(X[i] + sd * lat, z); if (x + w < 0 || x - w > W || w < 1) return; g.drawImage(sp.lv[lv], x - w / 2, sy(Y[i] + y, z) - h * 0.985, w, h); };
+        const L = (env ? eItems(gi, sd, z) : items(gi, sd)).sort((p, q) => q[1] - p[1]); for (const o of L) put(o[0], o[1], o[2]);
+        if (z < 45 && !(env && (eC(D[i], sd, 0) === 'W' || eC(D[i], sd, 0) === 'K'))) for (let q = 0; q < 3; q++) { const r = hash2(gi * 3 + q, sd + 90); put(spr.tuft[r > 0.9 ? 1 : 0], 2.9 + hash2(gi * 3 + q, sd + 95) * 5, 0.7 + r * 0.6); }
       }
       const d1 = D[i], d0 = D[i - 1];
       for (let l = 0; l <= geo.laps; l++) { const gd = l * geo.L1; if (gd > d0 && gd <= d1 && z < 300) gate(i, (gd - d0) / (d1 - d0), l === 0 ? 'START' : l === geo.laps ? tr('CILJ', 'FINISH') : tr(`KROG ${l + 1}`, `LAP ${l + 1}`), l > 0); }
@@ -4454,8 +4531,193 @@ function makeScene(route) {
       if (k > 4) { g.fillStyle = '#fff'; g.font = `800 ${(0.72 * k).toFixed(1)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y - 4.2 * k, 6 * k); }
     }
   }
-  return { draw, place, geo, L: geo.L };
+  return { draw, place, geo, L: geo.L, env };
 }
+// ------------------------------------------------------------ prava okolica iz OpenStreetMap (Overpass); shranimo le povzetek ob poti
+/** env: { v, n, st: korak v m, land: { L|R: [4 nizi: razred tal pri 8, 28, 60, 110 m] }, road: niz podlage, br: niz mostov, b: [[d, odmik (− levo), širina, vrsta]] } */
+const ENV = new Map(), ENV_ST = 8, ENV_LAT = [8, 28, 60, 110];
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const envOk = (e) => !!e && e.v === 1 && Number.isInteger(e.n) && e.n > 1 && e.st === ENV_ST && ['L', 'R'].every((k) => e.land && Array.isArray(e.land[k]) && e.land[k].length === 4 && e.land[k].every((s) => typeof s === 'string' && s.length === e.n)) &&
+  [e.road, e.br].every((s) => typeof s === 'string' && s.length === e.n) && Array.isArray(e.b) && e.b.every((x) => Array.isArray(x) && x.slice(0, 3).every(Number.isFinite));
+const envOf = (id) => { const e = ENV.get(id); return envOk(e) && !e.off ? e : null; };
+/** Pot poenostavimo na največ ~120 točk, nato poiščemo ploskve, stavbe in ceste ob njej. */
+function osmQuery(route) {
+  const P = route.points, k = Math.cos(P[0].lat * Math.PI / 180) * 111320, xy = P.map((p) => [p.lon * k, p.lat * 111320]); let keep, tol = 12;
+  do {
+    keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
+    while (st.length) { const [a, b] = st.pop(), dx = xy[b][0] - xy[a][0], dy = xy[b][1] - xy[a][1], l2 = dx * dx + dy * dy; let m = 0, mi = -1;
+      for (let i = a + 1; i < b; i++) { const px = xy[i][0] - xy[a][0], py = xy[i][1] - xy[a][1], t = l2 ? Math.min(Math.max((px * dx + py * dy) / l2, 0), 1) : 0, d = Math.hypot(px - t * dx, py - t * dy); if (d > m) { m = d; mi = i; } }
+      if (m > tol) { keep[mi] = 1; st.push([a, mi], [mi, b]); } }
+    tol *= 1.6;
+  } while (keep.reduce((a, b) => a + b, 0) > 120);
+  const line = P.filter((_, i) => keep[i]).map((p) => p.lat.toFixed(5) + ',' + p.lon.toFixed(5)).join(','), R = route.length < 12000 ? 700 : route.length < 30000 ? 450 : 300;
+  const ar = `(around:${R},${line})`, nr = `(around:90,${line})`;
+  return `[out:json][timeout:60];(way["landuse"]${ar};way["natural"~"^(wood|water|scrub|heath|grassland|wetland|bare_rock|scree)$"]${ar};relation["type"="multipolygon"]["landuse"]${ar};relation["type"="multipolygon"]["natural"~"^(wood|water|scrub|heath|grassland|wetland)$"]${ar};` +
+    `way["leisure"~"^(park|pitch|golf_course|garden)$"](around:150,${line});way["waterway"~"^(river|stream|canal)$"](around:130,${line});way["building"]${nr};way["highway"](around:20,${line}););out geom qt;`;
+}
+const LANDUSE = { forest: 'F', farmland: 'A', orchard: 'V', vineyard: 'V', meadow: 'M', grass: 'M', residential: 'R', commercial: 'R', retail: 'R', industrial: 'R', farmyard: 'R', cemetery: 'M', recreation_ground: 'M', village_green: 'M', greenfield: 'M', reservoir: 'W', basin: 'W' };
+const NATURAL = { wood: 'F', water: 'W', scrub: 'S', heath: 'S', grassland: 'M', wetland: 'S', bare_rock: 'K', scree: 'K' };
+function landClass(t) {
+  let c = NATURAL[t.natural] || LANDUSE[t.landuse] || (t.leisure ? 'M' : '');
+  if (c === 'F') { if (t.leaf_type === 'needleleaved') c = 'N'; else if (t.leaf_type === 'broadleaved') c = 'B'; }
+  return c;
+}
+function roadClass(t) {
+  const s = t.surface || '', h = t.highway || '';
+  if (/^(gravel|fine_gravel|compacted|unpaved|pebblestone|grass_paver)$/.test(s)) return 'g';
+  if (/^(ground|dirt|earth|grass|mud|sand|wood|woodchips|rock)$/.test(s)) return 'd';
+  if (!s && h === 'track') return t.tracktype === 'grade1' ? 'f' : /^grade[45]$/.test(t.tracktype || '') ? 'd' : 'g';
+  if (!s && (h === 'path' || h === 'bridleway')) return 'd';
+  return /^(motorway|trunk|primary|secondary|tertiary)(_link)?$/.test(h) || (h === 'unclassified' && t.lanes >= 2) ? 'A' : 'f';
+}
+function buildEnv(route, json) {
+  const geo = sceneGeo(route), { X, Y, n: gn, kx } = geo.raw, n = Math.max(2, Math.floor(geo.L1 / ENV_ST) + 1), at = (A, d) => { const x = Math.min(d / SCN.step, gn - 1), i = Math.min(Math.floor(x), gn - 2); return A[i] + (A[i + 1] - A[i]) * (x - i); };
+  const px = new Float64Array(n), py = new Float64Array(n), rx = new Float64Array(n), ry = new Float64Array(n); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = i * ENV_ST, a = Math.max(d - 8, 0), b = Math.min(d + 8, geo.L1), dx = at(X, b) - at(X, a), dy = at(Y, b) - at(Y, a), l = Math.hypot(dx, dy) || 1;
+    px[i] = at(X, d); py[i] = at(Y, d); rx[i] = dy / l; ry[i] = -dx / l; x0 = Math.min(x0, px[i]); x1 = Math.max(x1, px[i]); y0 = Math.min(y0, py[i]); y1 = Math.max(y1, py[i]);
+  }
+  x0 -= 180; x1 += 180; y0 -= 180; y1 += 180;
+  const pts = (g) => (Array.isArray(g) ? g.filter((p) => p && isFinite(p.lat) && isFinite(p.lon)).map((p) => [p.lon * kx, p.lat * 111320]) : []);
+  const polys = [], lines = [], roads = [], blds = [];
+  for (const e of (json && Array.isArray(json.elements) ? json.elements : [])) {
+    const t = e.tags || {};
+    if (e.type === 'way' && t.highway) { const p = pts(e.geometry); if (p.length > 1 && !/^(steps|proposed|construction|corridor|platform)$/.test(t.highway)) roads.push({ p, c: roadClass(t), br: !!t.bridge && t.bridge !== 'no' }); continue; }
+    if (e.type === 'way' && t.building) { const p = pts(e.geometry); if (p.length > 3) blds.push({ p, t }); continue; }
+    if (e.type === 'way' && t.waterway) { const p = pts(e.geometry), w = parseFloat(t.width); if (p.length > 1) lines.push({ p, w: (w > 0 ? Math.min(w, 200) : t.waterway === 'river' ? 14 : 5) / 2 }); continue; }
+    const c = landClass(t); if (!c) continue;
+    const rings = e.type === 'relation' ? (e.members || []).filter((m) => m.type === 'way').map((m) => pts(m.geometry)) : [pts(e.geometry)], S = []; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    if (e.type === 'way' && rings[0].length > 2 && (rings[0][0][0] !== rings[0][rings[0].length - 1][0] || rings[0][0][1] !== rings[0][rings[0].length - 1][1])) continue;   // ni sklenjeno
+    for (const r of rings) for (let i = 1; i < r.length; i++) {                 // le daljice, ki lahko vplivajo na točke ob poti
+      const [ax, ay] = r[i - 1], [bx, by] = r[i]; a0 = Math.min(a0, ax, bx); a1 = Math.max(a1, ax, bx); b0 = Math.min(b0, ay, by); b1 = Math.max(b1, ay, by);
+      if (Math.max(ay, by) < y0 || Math.min(ay, by) > y1 || Math.max(ax, bx) < x0) continue; S.push(ax, ay, bx, by);
+    }
+    if (S.length) polys.push({ c, S, a0, a1, b0, b1, sz: (a1 - a0) * (b1 - b0) });
+  }
+  polys.sort((a, b) => (b.c === 'W') - (a.c === 'W') || a.sz - b.sz);          // voda, nato manjša ploskev pred večjo (jasa v gozdu, sadovnjak v vasi)
+  const inside = (o, x, y) => { if (x < o.a0 || x > o.a1 || y < o.b0 || y > o.b1) return false; let q = false; const S = o.S; for (let i = 0; i < S.length; i += 4) { const ay = S[i + 1], by = S[i + 3]; if ((ay > y) !== (by > y) && x < (S[i + 2] - S[i]) * (y - ay) / (by - ay) + S[i]) q = !q; } return q; };
+  const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.min(Math.max(((x - a[0]) * dx + (y - a[1]) * dy) / l2, 0), 1) : 0; return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
+  const land = { L: [], R: [] };
+  for (const [k, sd] of [['L', -1], ['R', 1]]) for (const lat of ENV_LAT) {
+    const s = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = px[i] + rx[i] * sd * lat, y = py[i] + ry[i] * sd * lat; let c = '.';
+      for (const l of lines) { for (let j = 1; j < l.p.length && c !== 'W'; j++) { const a = l.p[j - 1], b = l.p[j], m = l.w + 1; if (Math.min(a[0], b[0]) - m > x || Math.max(a[0], b[0]) + m < x || Math.min(a[1], b[1]) - m > y || Math.max(a[1], b[1]) + m < y) continue; if (segD(x, y, a, b) <= m) c = 'W'; } if (c === 'W') break; }
+      if (c === '.') for (const o of polys) if (inside(o, x, y)) { c = o.c; break; }
+      s[i] = c;
+    }
+    for (let i = 1; i < n - 1; i++) if (s[i - 1] === s[i + 1] && s[i] !== 'W') s[i] = s[i - 1];        // posamezne vmesne točke zgladimo
+    land[k].push(s.join(''));
+  }
+  // podlaga: najbližja cesta, ki teče približno v isti smeri; kratke preskoke zgladimo
+  let road = new Array(n), br = new Array(n);
+  for (let i = 0; i < n; i++) {
+    let best = 16, c = '', bb = false; const x = px[i], y = py[i];
+    for (const r of roads) for (let j = 1; j < r.p.length; j++) { const a = r.p[j - 1], b = r.p[j]; if (Math.min(a[0], b[0]) - 16 > x || Math.max(a[0], b[0]) + 16 < x || Math.min(a[1], b[1]) - 16 > y || Math.max(a[1], b[1]) + 16 < y) continue;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, par = Math.abs(((b[0] - a[0]) * -ry[i] + (b[1] - a[1]) * rx[i]) / l); if (par < 0.7) continue; const d = segD(x, y, a, b) + (1 - par) * 6; if (d < best) { best = d; c = r.c; bb = r.br; } }
+    road[i] = c || (i ? road[i - 1] : ''); br[i] = bb ? '1' : '0';
+  }
+  const first = road.find((c) => c) || 'A'; road = road.map((c) => c || first);
+  const maj = road.map((_, i) => { const q = {}; for (let j = Math.max(i - 4, 0); j <= Math.min(i + 4, n - 1); j++) q[road[j]] = (q[road[j]] || 0) + 1; return Object.keys(q).reduce((a, b) => (q[b] > q[a] ? b : a)); });
+  // stavbe: najbližje mesto na poti
+  const b = [];
+  for (const { p, t } of blds) {
+    let cx = 0, cy = 0; for (const q of p) { cx += q[0]; cy += q[1]; } cx /= p.length; cy /= p.length;
+    let bi = -1, bd = 95; for (let i = 0; i < n; i++) { const d = Math.hypot(cx - px[i], cy - py[i]); if (d < bd) { bd = d; bi = i; } } if (bi < 0) continue;
+    let ar = 0; for (let i = 1; i < p.length; i++) ar += p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1]; ar = Math.abs(ar) / 2; if (ar < 18) continue;
+    const along = (cx - px[bi]) * -ry[bi] + (cy - py[bi]) * rx[bi], lat = (cx - px[bi]) * rx[bi] + (cy - py[bi]) * ry[bi], w = Math.min(Math.sqrt(ar) * 1.15, 45);
+    const kind = /^(church|chapel|cathedral)$/.test(t.building) || t.amenity === 'place_of_worship' ? 'c' : /^(barn|shed|garage|garages|farm_auxiliary|hut|carport|greenhouse)$/.test(t.building) ? 'b' : /^(industrial|warehouse|retail|commercial|supermarket|hangar|sports_centre)$/.test(t.building) || ar > 900 ? 'h' : /^(apartments|hotel|school|hospital|office|dormitory)$/.test(t.building) || +t['building:levels'] >= 4 ? 'a' : 'd';
+    b.push([Math.round(Math.min(Math.max(bi * ENV_ST + along, 0), geo.L1)), Math.round(lat * 10) / 10, Math.round(w * 10) / 10, kind]);
+  }
+  const per = new Map(), out = b.sort((p, q) => Math.abs(p[1]) - Math.abs(q[1])).filter((x) => { const k = Math.floor(x[0] / 8) + (x[1] < 0 ? 'L' : 'R'), c = per.get(k) || 0; per.set(k, c + 1); return c < 2; }).slice(0, 4000).sort((p, q) => p[0] - q[0]);
+  return { v: 1, n, st: ENV_ST, land, road: maj.join(''), br: br.join(''), b: out };
+}
+/** Delež poti, za katerega zemljevid pove, kaj je ob njej. */
+const envKnown = (e) => { let k = 0; for (const s of [e.land.L[0], e.land.R[0], e.land.L[1], e.land.R[1]]) for (const c of s) if (c !== '.') k++; return k / (4 * e.n); };
+async function fetchEnv(route) {
+  const body = 'data=' + encodeURIComponent(osmQuery(route)); let last = null;
+  for (const url of OVERPASS) {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 75000);
+    try {
+      const r = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+      if (!r.ok) { last = new Error(r.status === 429 || r.status === 504 ? tr('strežnik je zaseden, poskusi čez nekaj minut', 'the server is busy, try again in a few minutes') : 'HTTP ' + r.status); continue; }
+      const j = await r.json(); if (j.remark && /error|timed out/i.test(j.remark) && !(j.elements || []).length) { last = new Error(tr('strežnik ni zmogel poizvedbe, poskusi pozneje', 'the server could not complete the request, try later')); continue; }
+      return j;
+    } catch (e) { last = e && e.name === 'AbortError' ? new Error(tr('strežnik ne odgovarja', 'the server does not respond')) : new Error(tr('ni povezave s strežnikom (internet?)', 'cannot reach the server (internet?)')); }
+    finally { clearTimeout(to); }
+  }
+  throw last;
+}
+// ------------------------------------------------------------ pravi hribi: javne višinske ploščice (Terrarium), shranimo le povzetek
+/** env.t: { v, n, h: { L|R: [5 nizov višin v dm glede na cesto pri 18, 42, 82, 200, 450 m, na vsakih 24 m] }, m, sk: [[96 kotov bližnjih, 96 daljnih hribov v tisočinkah], na vsakih 480 m] } */
+const TER_ST = 24, TER_LAT = [18, 42, 82, 200, 450], SKY_ST = 480, SKY_N = 96;
+const TER_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+const terOk = (t) => !!t && t.v === 1 && t.n > 1 && ['L', 'R'].every((k) => t.h && Array.isArray(t.h[k]) && t.h[k].length === 5 && t.h[k].every((a) => nums(a, t.n))) && Array.isArray(t.sk) && t.sk.length === t.m && t.m > 0 && t.sk.every((x) => Array.isArray(x) && nums(x[0], SKY_N) && nums(x[1], SKY_N));
+/** Višine iz ploščic: naloži vse potrebne za podane točke in vrne funkcijo (lat, lon) → m. */
+async function demLoad(z, need) {
+  const n = 2 ** z, wx = (lon) => (lon + 180) / 360 * n, wy = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n; }, T = new Map();
+  for (const [lat, lon] of need) { const x = Math.floor(wx(lon)), y = Math.floor(wy(lat)); T.set(x + '/' + y, null); }
+  const keys = [...T.keys()]; if (keys.length > 160) throw new Error(tr('območje je preveliko', 'the area is too large')); let fail = 0;
+  const one = async (k) => {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 30000);
+    try { const r = await fetch(TER_URL.replace('{z}', z).replace('{x}/{y}', k), { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
+      for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; T.set(k, e);
+    } catch (_) { fail++; } finally { clearTimeout(to); }
+  };
+  const q = keys.slice(); await Promise.all(Array.from({ length: 6 }, async () => { while (q.length) await one(q.shift()); }));
+  if (fail > keys.length * 0.2) throw new Error(tr('podatkov o višinah ni bilo mogoče prenesti (internet?)', 'could not download the elevation data (internet?)'));
+  const px = (X, Y) => { const e = T.get(Math.floor(X / 256) + '/' + Math.floor(Y / 256)); return e ? e[(Y & 255) * 256 + (X & 255)] : NaN; };
+  return (lat, lon) => { const X = wx(lon) * 256 - 0.5, Y = wy(lat) * 256 - 0.5, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, a = px(i, j), b = px(i + 1, j), c = px(i, j + 1), d = px(i + 1, j + 1), s = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v; return Number.isFinite(s) ? s : [a, b, c, d].find(Number.isFinite) ?? NaN; };
+}
+async function buildTerrain(route) {
+  const geo = sceneGeo(route), { X, Y, n: gn, kx } = geo.raw, ky = 111320, at = (A, d) => { const x = Math.min(Math.max(d, 0) / SCN.step, gn - 1), i = Math.min(Math.floor(x), gn - 2); return A[i] + (A[i + 1] - A[i]) * (x - i); };
+  const n = Math.max(2, Math.floor(geo.L1 / TER_ST) + 1), P = [];
+  for (let i = 0; i < n; i++) { const d = i * TER_ST, a = Math.max(d - 16, 0), b = Math.min(d + 16, geo.L1), dx = at(X, b) - at(X, a), dy = at(Y, b) - at(Y, a), l = Math.hypot(dx, dy) || 1; P.push([at(X, d), at(Y, d), dy / l, -dx / l]); }
+  const need = []; for (const [x, y] of P) for (const u of [-500, 0, 500]) for (const v of [-500, 0, 500]) need.push([(y + v) / ky, (x + u) / kx]);
+  const el = await demLoad(route.length > 40000 ? 12 : 13, need), E = (x, y) => el(y / ky, x / kx), h = { L: [], R: [] }, mid = P.map(([x, y]) => E(x, y));
+  const blur = (a) => a.map((_, i) => (a[Math.max(i - 1, 0)] + 2 * a[i] + a[Math.min(i + 1, n - 1)]) / 4);
+  for (const [k, sd] of [['L', -1], ['R', 1]]) for (const lat of TER_LAT) h[k].push(blur(P.map(([x, y, rx, ry], i) => { const r = E(x + rx * sd * lat, y + ry * sd * lat) - mid[i], m = lat * 0.9; return Number.isFinite(r) ? Math.min(Math.max(r, -m), m) : 0; })).map((v) => Math.round(v * 10)));
+  // obzorje: v 96 smeri najvišji kot do 4 km in do 22 km (z ukrivljenostjo Zemlje)
+  const m = Math.floor(geo.L1 / SKY_ST) + 1, R = 22000, far = [], S = []; for (let i = 0; i < m; i++) S.push([at(X, i * SKY_ST), at(Y, i * SKY_ST)]);
+  for (const [x, y] of S) for (let u = -R; u <= R; u += 5500) for (let v = -R; v <= R; v += 5500) if (Math.hypot(u, v) <= R + 3000) far.push([(y + v) / ky, (x + u) / kx]);
+  const e2 = await demLoad(route.length > 60000 ? 10 : 11, far), F = (x, y) => e2(y / ky, x / kx), sk = [];
+  for (const [x, y] of S) {
+    const h0 = Math.max(F(x, y), E(x, y)) + 3, a = [], b = []; for (let j = 0; j < SKY_N; j++) { const w = j / SKY_N * Math.PI * 2, sx = Math.sin(w), sy = Math.cos(w), top = (r0, r1, st) => { let t = -0.06; for (let r = r0; r <= r1; r += st) { const v = (F(x + sx * r, y + sy * r) - h0 - r * r * 6.8e-8) / r; if (v > t) t = v; } return Math.round(Math.min(t, 0.7) * 1000); }; a.push(top(600, 4000, 60)); b.push(top(4000, R, 220)); }
+    sk.push([a, b]); await sleep(0);
+  }
+  return { v: 1, n, h, m, sk };
+}
+function updateEnvRow() {
+  const on = isScene() && !!state.route && !state.route.synthetic; $('envRow').hidden = !on; if (!on) return;
+  const e = ENV.get(state.routeId), has = envOk(e), busy = state.envBusy === state.routeId;
+  $('envBtn').disabled = busy; $('envBtn').lastChild.textContent = ' ' + (busy ? tr('Prenašam okolico …', 'Downloading surroundings …') : has && !e.off ? tr('Uporabi izmišljeno okolico', 'Use made-up surroundings') : has ? tr('Uporabi pravo okolico', 'Use real surroundings') : tr('Prenesi pravo okolico', 'Download real surroundings'));
+  $('envInfo').textContent = has && !e.off ? '✓ ' + (terOk(e.t) ? tr('po zemljevidu, s pravimi hribi', 'from the map, with real hills') : tr('po zemljevidu', 'from the map')) + ' © OpenStreetMap' : '';
+  $('terBtn').hidden = !has || !!e.off || terOk(e.t); $('terBtn').disabled = busy;
+}
+$('envBtn').onclick = async () => {
+  const id = state.routeId, route = state.route, e = ENV.get(id); if (!route || state.envBusy) return;
+  if (envOk(e)) { ENV.set(id, { ...e, off: !e.off }); setScene(); return; }
+  if (route.length > 80000) return msg(tr('Pot je za prenos okolice predolga (največ 80 km).', 'The route is too long for real surroundings (80 km at most).'), true);
+  let hills = '';
+  state.envBusy = id; updateEnvRow(); msg('');
+  try {
+    const j = await fetchEnv(route); await sleep(20); const n = buildEnv(route, j), k = envKnown(n);
+    if (k < 0.05 && !n.b.length) msg(tr('Zemljevid ob tej poti skoraj nima podatkov, zato ostaja izmišljena okolica.', 'The map has almost no data along this route, so the made-up surroundings stay.'), true);
+    else { try { n.t = await buildTerrain(route); } catch (e2) { hills = tr(' Hribov ni bilo mogoče dodati: ', ' The hills could not be added: ') + e2.message + '.'; }
+      ENV.set(id, n); if (state.routeId === id && isScene()) setScene(); else if (state.routeId === id) refresh();
+      msg(tr(`Prava okolica je pripravljena (zemljevid pokriva ${Math.round(k * 100)} % poti, stavb: ${n.b.length}).`, `Real surroundings are ready (the map covers ${Math.round(k * 100)}% of the route, buildings: ${n.b.length}).`) + hills, !!hills); }
+  } catch (err) { msg(tr('Okolice ni bilo mogoče prenesti: ', 'Could not download the surroundings: ') + err.message + '.', true); }
+  finally { state.envBusy = null; updateEnvRow(); }
+};
+$('terBtn').onclick = async () => {                                         // okolica je že prenesena, manjkajo le hribi
+  const id = state.routeId, route = state.route, e = ENV.get(id); if (!route || state.envBusy || !envOk(e)) return;
+  state.envBusy = id; updateEnvRow(); msg('');
+  try { const t = await buildTerrain(route); ENV.set(id, { ...ENV.get(id), t }); if (state.routeId === id && isScene()) setScene(); msg(tr('Pravi hribi so dodani.', 'Real hills added.')); $('envBtn').focus({ focusVisible: true }); }
+  catch (err) { msg(tr('Hribov ni bilo mogoče dodati: ', 'The hills could not be added: ') + err.message + '.', true); }
+  finally { state.envBusy = null; updateEnvRow(); }
+};
 /** Pogled med vožnjo: položaj teče gladko med osvežitvami (4 Hz); če naprava ne dohaja, se zmanjša ločljivost. */
 function sceneView(scene) {
   const cv = $('scene'), g = cv.getContext('2d', { alpha: false }), v = { s: 0, last: 0, q: isTv() ? 540 : 900, slow: 0, n: 0, drawn: -1, key: '' };
@@ -4471,6 +4733,7 @@ function sceneView(scene) {
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; v.drawn = -1; }
     if (Math.abs(v.s - v.drawn) < 0.002) return;                          // stojimo: slika ostane
     scene.draw(g, w, h, v.s); v.drawn = v.s;
+    if (scene.env) { const f = Math.max(9, Math.round(h * 0.016)); g.font = f + 'px system-ui'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffffb0'; g.fillText('© OpenStreetMap', w - f, h * 0.84); }
   };
   return v;
 }
@@ -4480,7 +4743,7 @@ function sceneClock(lenM) {
     play() { this.paused = false; return Promise.resolve(); }, pause() { this.paused = true; } };
 }
 function sceneThumb() {
-  try { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const r = state.route; makeScene(r).draw(c.getContext('2d'), 320, 180, Math.min(60, r.length / 3)); return c.toDataURL('image/jpeg', 0.8); } catch (_) { return null; }
+  try { const c = document.createElement('canvas'); c.width = 320; c.height = 180; const r = state.route; makeScene(r, envOf(state.routeId)).draw(c.getContext('2d'), 320, 180, Math.min(60, r.length / 3)); return c.toDataURL('image/jpeg', 0.8); } catch (_) { return null; }
 }
 function setScene() {
   thumbJob++; state.video = { file: SCENE_FILE, handle: null };

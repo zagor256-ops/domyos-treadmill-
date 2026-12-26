@@ -20,7 +20,7 @@ Author: Primož Škarget
 - **Profiles:** each runner has separate settings, opponents, records and history.
 - **History and records,** with TCX export for services such as Strava and Garmin Connect.
 - **Bike mode** for FTMS smart trainers (experimental, not yet tested on a real trainer).
-- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs and made-up surroundings.
+- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs. The surroundings are made up, or real if you download them: forest, water, fields, buildings and road surface from OpenStreetMap, and hills from public elevation data. Tested on Nvidia Shield.
 - Metric or imperial units, dark or light theme.
 
 ### Bike mode
@@ -38,7 +38,7 @@ Switch the sport to cycling in the settings and the app shows speed, cadence and
 | **Route** | A GPX, TCX or KML track, with a matching video file (MP4) or without one. No videos are included. |
 | **Optional** | A Bluetooth heart rate monitor |
 
-To run a track without a video, choose **No video: drawn scenery**.
+To run a track without a video, choose **No video: drawn scenery**. With **Download real surroundings**, the scenery follows OpenStreetMap and the real terrain. This needs internet once; the result is saved with the route. The area of the route is sent to two public servers (Overpass and AWS Terrain Tiles).
 
 A video without a track also works: enter the route length under **Video only**. There is then no incline or map.
 
@@ -125,7 +125,7 @@ After the finish, the incline goes to 0 % and the belt slows to walking speed fo
 
 ## Your data
 
-Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles contacts the map provider, which can see the area being shown.
+Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles or downloading real surroundings contacts the map and elevation providers, which can see the area being shown.
 
 Use **Save backup** and **Restore from backup** in the settings to move everything, including all profiles, to another device. On Android, backups and TCX files are saved in **Downloads/Trakorama**. Video files are not part of the backup.
 
@@ -152,7 +152,7 @@ The project was previously called Domyos Trail, so the package name is still `si
 
 ## Credits and licence
 
-The Domyos treadmill protocol is based on the work of the [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) project. Map data © OpenStreetMap contributors.
+The Domyos treadmill protocol is based on the work of the [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) project. Map data © OpenStreetMap contributors. Elevation data: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, with SRTM, EU-DEM and other sources).
 
 Licensed under GPL-3.0.
 
