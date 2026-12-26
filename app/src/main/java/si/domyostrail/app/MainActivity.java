@@ -242,19 +242,25 @@ public class MainActivity extends Activity {
         mediaCall = callId;
         pickingHtml = false;
         fileVideo = true;
+        if (isTv()) { browseFiles(); return; }                               // na TV vgrajen izbirnik: sistemskega (Datoteke) ni mogoče upravljati z daljincem
+        if (!systemMediaPicker()) browseFiles();                              // vgrajen izbirnik: pot do datoteke ostane veljavna
+    }
+
+    /** Izbira videa prek sistema ali druge aplikacije; false, če na napravi ni nobene. */
+    boolean systemMediaPicker() {
         Intent o = new Intent(Intent.ACTION_OPEN_DOCUMENT);                 // trajno dovoljenje: video se naloži tudi po ponovnem zagonu
         o.addCategory(Intent.CATEGORY_OPENABLE);
         o.setType("video/*");
-        if (o.resolveActivity(getPackageManager()) != null) {
-            try { startActivityForResult(o, REQ_MEDIA); return; } catch (ActivityNotFoundException ignored) { }
+        if (!isTv() && o.resolveActivity(getPackageManager()) != null) {     // na TV raje GET_CONTENT: ponudi tudi druge aplikacije (npr. File Manager+)
+            try { startActivityForResult(o, REQ_MEDIA); return true; } catch (ActivityNotFoundException ignored) { }
         }
         Intent g = new Intent(Intent.ACTION_GET_CONTENT);
         g.addCategory(Intent.CATEGORY_OPENABLE);
         g.setType("video/*");
         if (g.resolveActivity(getPackageManager()) != null) {
-            try { startActivityForResult(Intent.createChooser(g, t("Izberi video", "Choose video")), REQ_MEDIA); return; } catch (ActivityNotFoundException ignored) { }
+            try { startActivityForResult(Intent.createChooser(g, t("Izberi video", "Choose video")), REQ_MEDIA); return true; } catch (ActivityNotFoundException ignored) { }
         }
-        browseFiles();                                                       // vgrajen izbirnik: pot do datoteke ostane veljavna
+        return false;
     }
 
     void mediaChosen(Uri u) {
@@ -521,7 +527,14 @@ public class MainActivity extends Activity {
         File[] vols = storage.listFiles();
         if (vols != null) for (File v : vols) {
             String n = v.getName();
-            if (!n.equals("self") && !n.equals("emulated") && v.canRead()) roots.add(v);
+            if (!n.equals("self") && !n.equals("emulated") && v.canRead() && !roots.contains(v)) roots.add(v);
+        }
+        if (Build.VERSION.SDK_INT >= 30) {                                    // USB ključki in diski tudi, kadar mape /storage ni mogoče prebrati
+            android.os.storage.StorageManager sm = (android.os.storage.StorageManager) getSystemService(Context.STORAGE_SERVICE);
+            if (sm != null) for (android.os.storage.StorageVolume v : sm.getStorageVolumes()) {
+                File d = v.getDirectory();
+                if (d != null && d.canRead() && !roots.contains(d)) roots.add(d);
+            }
         }
         showDir(null, roots);
     }
@@ -546,7 +559,7 @@ public class MainActivity extends Activity {
             }
         }
         final List<File> roots = rootList;
-        new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(dir == null ? (mediaCall != null ? t("Izberi video", "Choose video") : pickingHtml ? t("Izberi trakorama.html", "Choose trakorama.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     File f = items.get(which);
@@ -557,8 +570,9 @@ public class MainActivity extends Activity {
                     else if (fileCb != null) { fileCb.onReceiveValue(new Uri[]{Uri.fromFile(f)}); fileCb = null; }
                 })
                 .setNegativeButton(t("Prekliči", "Cancel"), (d, w) -> cancelFile())
-                .setOnCancelListener(d -> cancelFile())
-                .show();
+                .setOnCancelListener(d -> cancelFile());
+        if (mediaCall != null && isTv()) b.setNeutralButton(t("Druga aplikacija …", "Other app …"), (d, w) -> { if (!systemMediaPicker()) { toast(t("Ni druge aplikacije za izbiro datotek.", "No other app to choose files with.")); browseFiles(); } });
+        b.show();
     }
 
     boolean wanted(String name) {
@@ -582,7 +596,12 @@ public class MainActivity extends Activity {
         if (req == REQ_PERM_BLE) ble.onPermissionResult(ok);
         else if (req == REQ_PERM_FILES) {
             if (ok) browseFiles();
-            else cancelFile();
+            else {                                                            // brez dovoljenja: video še vedno lahko poda druga aplikacija
+                boolean other = mediaCall != null && systemMediaPicker();
+                toast(other ? t("Brez dostopa do datotek izberi video z drugo aplikacijo.", "Without file access, choose the video with another app.")
+                        : t("Dostop do datotek ni dovoljen. Vklopi ga v nastavitvah naprave: Aplikacije → Trakorama → Dovoljenja.", "File access is not allowed. Turn it on in the device settings: Apps → Trakorama → Permissions."));
+                if (!other) cancelFile();
+            }
         }
     }
 

@@ -20,6 +20,7 @@ Author: Primož Škarget
 - **Profiles:** each runner has separate settings, opponents, records and history.
 - **History and records,** with TCX export for services such as Strava and Garmin Connect.
 - **Bike mode** for FTMS smart trainers (experimental, not yet tested on a real trainer).
+- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs and made-up surroundings.
 - Metric or imperial units, dark or light theme.
 
 ### Bike mode
@@ -34,8 +35,10 @@ Switch the sport to cycling in the settings and the app shows speed, cadence and
 |---|---|
 | **Treadmill** | A Domyos treadmill with the older Bluetooth protocol, or any treadmill that supports the Bluetooth FTMS standard. Developed and used with the Domyos T540C; other models are untested. |
 | **Device** | Android TV or another Android device with Android 6.0 or newer, or a computer with Chrome or Edge and Bluetooth |
-| **Route** | A video file (MP4) and a matching GPX, TCX or KML track. No videos are included. |
+| **Route** | A GPX, TCX or KML track, with a matching video file (MP4) or without one. No videos are included. |
 | **Optional** | A Bluetooth heart rate monitor |
+
+To run a track without a video, choose **No video: drawn scenery**.
 
 A video without a track also works: enter the route length under **Video only**. There is then no incline or map.
 
@@ -45,7 +48,7 @@ A video without a track also works: enter the route length under **Video only**.
 
 1. Install the **Downloader** app from Google Play on the TV and allow it to install unknown apps.
 2. In Downloader, enter the address of the APK from this repository:
-   `https://github.com/<user>/<repository>/releases/latest/download/trakorama.apk`
+   `https://github.com/zagor256-ops/Trakorama/releases/latest/download/trakorama.apk`
 3. Confirm the installation. The app appears on the TV as **Trakorama**.
 
 You can also download `trakorama.apk` from [the latest release](../../releases/latest), copy it to a USB drive and install it with a file manager.
