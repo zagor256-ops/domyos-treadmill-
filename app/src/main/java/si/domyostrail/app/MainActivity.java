@@ -18,7 +18,10 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
+import android.view.Gravity;
+import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -28,6 +31,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
@@ -52,7 +56,7 @@ import org.json.JSONObject;
  * Stran se naloži z varnega naslova https://appassets.androidplatform.net/, zato delujejo shranjevanje
  * in ploščice OpenStreetMap. Bluetooth (WebView ga nima) in govor priskrbi aplikacija sama.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements NativePlayer.Host {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
     static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_SAVE_AS = 13, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
@@ -61,6 +65,10 @@ public class MainActivity extends Activity {
     BleBridge ble;
     TtsBridge tts;
     MediaServer media;
+    NativePlayer player;                                                  // video neposredno na zaslon (pod stranjo)
+    FrameLayout root;
+    SurfaceView videoView;
+    int videoW, videoH;
     ValueCallback<Uri[]> fileCb;
     boolean fileVideo;
     boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
@@ -77,7 +85,12 @@ public class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) root.post(this::fitVideo); });
+        setContentView(root);
+        web.requestFocus();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -97,6 +110,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(ble, "AndroidBle");
         web.addJavascriptInterface(tts, "AndroidTts");
         web.addJavascriptInterface(new AppBridge(), "AndroidApp");
+        player = new NativePlayer(this, this);
+        web.addJavascriptInterface(player, "AndroidPlayer");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -130,6 +145,38 @@ public class MainActivity extends Activity {
         dropOldHtml();                                                    // pred nalaganjem, sicer se po posodobitvi še enkrat odpre stara stran
         if (state != null) web.restoreState(state);
         else web.loadUrl(ORIGIN + "/index.html");
+    }
+
+    // ------------------------------------------------------------------ vgrajen predvajalnik: slika pod prosojno stranjo
+    @Override
+    public void showVideo(int w, int h) {
+        runOnUiThread(() -> {
+            videoW = w; videoH = h;
+            if (videoView == null) {
+                videoView = new SurfaceView(this);
+                videoView.setFocusable(false);
+                videoView.getHolder().addCallback(player);
+                root.addView(videoView, 0, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
+            }
+            fitVideo();
+            web.setBackgroundColor(Color.TRANSPARENT);
+        });
+    }
+
+    @Override
+    public void hideVideo() {
+        runOnUiThread(() -> {
+            if (videoView != null) { root.removeView(videoView); videoView = null; }
+            web.setBackgroundColor(Color.BLACK);
+        });
+    }
+
+    /** Cela slika na sredini, brez obrezovanja. */
+    void fitVideo() {
+        int W = root.getWidth(), H = root.getHeight();
+        if (videoView == null || W <= 0 || H <= 0 || videoW <= 0 || videoH <= 0) return;
+        double k = Math.min((double) W / videoW, (double) H / videoH);
+        videoView.setLayoutParams(new FrameLayout.LayoutParams((int) Math.round(videoW * k), (int) Math.round(videoH * k), Gravity.CENTER));
     }
 
     boolean isTv() {
@@ -250,7 +297,8 @@ public class MainActivity extends Activity {
     boolean systemMediaPicker() {
         Intent o = new Intent(Intent.ACTION_OPEN_DOCUMENT);                 // trajno dovoljenje: video se naloži tudi po ponovnem zagonu
         o.addCategory(Intent.CATEGORY_OPENABLE);
-        o.setType("video/*");
+        o.setType("*/*");                                                    // tudi .lrf (DJI), ki ga sistem ne pozna kot video
+        o.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "application/octet-stream"});
         if (!isTv() && o.resolveActivity(getPackageManager()) != null) {     // na TV raje GET_CONTENT: ponudi tudi druge aplikacije (npr. File Manager+)
             try { startActivityForResult(o, REQ_MEDIA); return true; } catch (ActivityNotFoundException ignored) { }
         }
@@ -578,8 +626,8 @@ public class MainActivity extends Activity {
     boolean wanted(String name) {
         String n = name.toLowerCase(Locale.ROOT);
         if (pickingHtml) return n.endsWith(".html") || n.endsWith(".htm");
-        if (fileVideo) return n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov") || n.endsWith(".webm") || n.endsWith(".mkv");
-        return n.endsWith(".gpx") || n.endsWith(".xml");
+        if (fileVideo) return n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov") || n.endsWith(".webm") || n.endsWith(".mkv") || n.endsWith(".lrf");
+        return n.endsWith(".gpx") || n.endsWith(".tcx") || n.endsWith(".kml") || n.endsWith(".xml");
     }
 
     void cancelFile() {
@@ -649,6 +697,7 @@ public class MainActivity extends Activity {
         if (ble != null) ble.shutdown();
         if (tts != null) tts.shutdown();
         if (media != null) media.stop();
+        if (player != null) player.close();
         if (web != null) web.destroy();
         super.onDestroy();
     }

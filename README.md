@@ -119,6 +119,8 @@ After the finish, the incline goes to 0 % and the belt slows to walking speed fo
 | The treadmill is not found | Close other apps connected to it (E-Connected, Kinomap, QZ). On Android 11 or older, turn on location, which Android requires for Bluetooth scanning. |
 | The console shows calories instead of kilometres | Change **Settings → Treadmill → Kilometres and calories on the treadmill console**. |
 | The incline changes too often | Set **Incline responsiveness** to **calm**. |
+| The video stutters | Set **Settings → Light display** to **Always on**. It turns itself on when the device cannot keep up. |
+| The picture is black or green | Common with 4K, HEVC or 10-bit footage. In the Android app, set **Settings → Video player** to **Android** (plays without sound). If that does not help, the device cannot decode the video: convert it to MP4 (H.264, 1080p, 30 fps), use the camera's low-resolution `.lrf` file (DJI), or choose the drawn scenery. |
 | The map shows only the route line | Map tiles need an internet connection. In a page opened as a local file, OpenStreetMap tiles are not available. |
 | The saved route asks for the video again | The app remembers where the video is and does not copy it. Reconnect the USB drive or choose the file again. |
 | There is no voice in your language | Voices come from the system. Install one in the text-to-speech settings of the device. |
